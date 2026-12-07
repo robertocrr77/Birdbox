@@ -33,7 +33,7 @@
 #define ENABLE_DECODER_DEBUG 0
 #define ENABLE_VOLUME_DEBUG 0 // Raw knob readings once per second while testing.
 // Potentiometer full-scale ceiling; keep conservative for the small speaker.
-#define VOLUME_PERCENT 40
+#define VOLUME_PERCENT 30
 #define VOLUME_ADC_CHANNEL ADC_CHANNEL_5 // ADC1 channel 5 = exposed GPIO5
 #define VOLUME_POLL_MS 50
 #define VOLUME_ADC_MIN 40

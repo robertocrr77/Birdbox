@@ -14,11 +14,15 @@ The Stage 2 `timer` command runs a 10-second timer-only deep sleep to check wake
 
 The user confirmed the Stage 1 external LED switching test and the [Stage 2 PIR deep-sleep wake test](resources/V2-Electrical-Wiring.md#breadboard-stage-2--pir-deep-sleep-wake) on the USB-powered breadboard. The always-powered PIR on GPIO0 wakes the ESP32 and the external LED lights. Serial output after wake was missing and troubleshooting was deferred. Sleep current and operation under the full peripheral load remain unverified.
 
-The test firmware lights the onboard GPIO8 RGB LED on `on` and turns it off on `off` or reset. This indicates the terminal command state. It also drives GPIO14 as a reference and prints digital pad readbacks for GPIO22 and GPIO14. Verify connector voltages with a meter. Keep the light circuit disconnected during the test.
+The test firmware lights the onboard GPIO8 RGB LED on `on` and turns it off on `off` or reset. This indicates the terminal command state. It also drives GPIO14 as a reference and prints digital pad readbacks for GPIO22 and GPIO14. Verify connector voltages with a meter. With the light circuit connected, send `on` to see the GPIO4 light reading in the periodic status. With GPIO14 LOW, status reports the light reading as inactive.
 
 [Complete V2 circuit with continuous wiring (SVG)](resources/V2-Continuous-Circuit.svg) · [V2 diagram with net labels (SVG)](resources/V2-Complete-Electrical-Diagram.svg) · [Stage 1 protoboard power diagram (SVG)](resources/V2-Protoboard-Power.svg)
 
 The ordered parts have arrived. See the [V2 electrical wiring and breadboard guide](resources/V2-Electrical-Wiring.md) for the battery-to-load path, signal wiring and test firmware build and flash commands. The standalone [testing.c](tests/peripheral-power/main/testing.c) starts with GPIO22 LOW on cold boot and controls the same high-side switch as the player.
+
+With the peripheral rail on, the breadboard test reads one complete MP3 from microSD per new PIR rising edge and reports the filename and byte count. It cycles through all six tracks. See the [motion-triggered SD read test](resources/V2-Electrical-Wiring.md#breadboard-stage-3--motion-triggered-sd-reads).
+
+For a speaker check, send `on` then `play` in the breadboard console. The test plays the first three seconds of track 1 over I2S at 30% digital amplitude. Motion still runs the SD read test.
 
 ### V2 motherboard routing
 
@@ -49,7 +53,8 @@ The switch's DC current rating and assembled behavior still need verification.
 
 ### V2 light sensing and deep sleep — 2026-11-17
 
-Active firmware is `FW=birdbox-v2-light`. It implements motion wake, switched
+Active firmware is `FW=birdbox-v2-light`. The volume knob ranges from mute to
+30% digital amplitude. V2 implements motion wake, switched
 peripheral power, a photoresistor night inhibit and RTC playlist retention.
 **Do not flash onto unchanged V1 wiring:** PIR is now GPIO0; GPIO22 drives Q2.
 GPIO4 reads light and GPIO14 excites the divider. Both added pins were checked

@@ -78,3 +78,23 @@ With USB disconnected, keep the Stage 1 switch and external LED wired. Add the P
 3. Optionally send `on` to start with the external LED lit. Wait until GPIO0 reads 0, then send `sleep`. Both LEDs should go out. If GPIO0 is still high, the firmware stays awake and asks for a retry.
 4. Trigger the PIR. The external LED should light and stay on. While awake, the firmware automatically reports the wake source, PIR level and GPIO22 readback on changes and every five seconds. Look for `wake=PIR (EXT1)` after a motion wake. USB serial disconnects during deep sleep and may require reopening the monitor with `monitor --no-reset` after the COM port returns. The external LED gives a visible wake indication.
 5. Let the PIR clear before repeating. A reset also brings the test firmware back to the console. This test checks functional wake and switching. The USB-powered setup does not establish battery sleep current.
+
+With the light divider installed, send `on` to excite it on GPIO14. The status line reports GPIO4 in calibrated millivolts (or raw ADC counts if calibration is unavailable). It reports the reading as inactive when GPIO14 is LOW.
+
+## Breadboard stage 3 ? motion-triggered SD reads
+
+Use a FAT32 card with `1_mono.mp3` through `6_mono.mp3` in its root. With the
+standalone test firmware running, send `on`, let the PIR go LOW, then trigger
+it. The console prints the path and the number of bytes read across the full
+file. Each accepted rising edge advances the sequence, including on failure.
+A reset restarts at track 1. The motion test reads the files and releases the SPI pins after each read.
+Motion reads do not decode audio or apply light gating.
+Send `off` to turn the peripheral rail off.
+
+## Breadboard stage 4 - manual speaker preview
+
+With power disconnected, connect the speaker as shown in the wiring table.
+Flash the breadboard test firmware, send `on`, then send `play`. The console
+reports the I2S sample rate and 30% digital amplitude. The preview plays about
+three seconds of track 1 without advancing the motion-test playlist. Send
+`off` when done.
