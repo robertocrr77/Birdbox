@@ -86,15 +86,17 @@ With the light divider installed, send `on` to excite it on GPIO14. The status l
 Use a FAT32 card with `1_mono.mp3` through `6_mono.mp3` in its root. With the
 standalone test firmware running, send `on`, let the PIR go LOW, then trigger
 it. The console prints the path and the number of bytes read across the full
-file. Each accepted rising edge advances the sequence, including on failure.
+file. The awake test requires 100 ms of stable LOW to arm and 100 ms of
+stable HIGH to trigger. A held HIGH counts once. Each accepted rising edge
+advances the sequence, including on failure.
 A reset restarts at track 1. The motion test reads the files and releases the SPI pins after each read.
 Motion reads do not decode audio or apply light gating.
 Send `off` to turn the peripheral rail off.
 
-## Breadboard stage 4 - manual speaker preview
+## Breadboard stage 4 - manual full-track playback
 
 With power disconnected, connect the speaker as shown in the wiring table.
 Flash the breadboard test firmware, send `on`, then send `play`. The console
-reports the I2S sample rate and 30% digital amplitude. The preview plays about
-three seconds of track 1 without advancing the motion-test playlist. Send
-`off` when done.
+reports the I2S sample rate and 30% digital amplitude. The command plays track 1 to the end and reports the amount of audio sent.
+It does not advance the motion-test playlist. Wait for `Playback complete`,
+then send `off` and check that the external rail LED goes dark.

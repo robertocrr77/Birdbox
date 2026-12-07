@@ -20,9 +20,9 @@ The test firmware lights the onboard GPIO8 RGB LED on `on` and turns it off on `
 
 The ordered parts have arrived. See the [V2 electrical wiring and breadboard guide](resources/V2-Electrical-Wiring.md) for the battery-to-load path, signal wiring and test firmware build and flash commands. The standalone [testing.c](tests/peripheral-power/main/testing.c) starts with GPIO22 LOW on cold boot and controls the same high-side switch as the player.
 
-With the peripheral rail on, the breadboard test reads one complete MP3 from microSD per new PIR rising edge and reports the filename and byte count. It cycles through all six tracks. See the [motion-triggered SD read test](resources/V2-Electrical-Wiring.md#breadboard-stage-3--motion-triggered-sd-reads).
+With the peripheral rail on, the breadboard test reads one complete MP3 from microSD per debounced PIR rising edge and reports the filename and byte count. It cycles through all six tracks. See the [motion-triggered SD read test](resources/V2-Electrical-Wiring.md#breadboard-stage-3--motion-triggered-sd-reads).
 
-For a speaker check, send `on` then `play` in the breadboard console. The test plays the first three seconds of track 1 over I2S at 30% digital amplitude. Motion still runs the SD read test.
+For a speaker check, send `on` then `play` in the breadboard console. The test plays all of track 1 over I2S at 30% digital amplitude. Motion still runs the SD read test.
 
 ### V2 motherboard routing
 

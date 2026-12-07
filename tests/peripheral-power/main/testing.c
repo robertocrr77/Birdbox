@@ -26,9 +26,9 @@
 #define ONBOARD_RGB_GPIO GPIO_NUM_8
 #define LED_RMT_HZ 10000000
 #define STATUS_INTERVAL_MS 5000
+#define PIR_DEBOUNCE_MS 100
 #define TRACK_COUNT 6
 #define TEST_GAIN_PERCENT 30
-#define TEST_SECONDS 3
 #define SD_PIN_MASK (BIT64(18) | BIT64(19) | BIT64(20) | BIT64(21))
 
 static void release_sd_pins(void)
@@ -40,7 +40,7 @@ static void release_sd_pins(void)
     ESP_ERROR_CHECK(gpio_config(&idle));
 }
 
-static bool play_preview(FILE *file)
+static bool play_track(FILE *file)
 {
     unsigned char tag[10];
     if (fread(tag, 1, sizeof(tag), file) != sizeof(tag)) return false;
@@ -62,15 +62,24 @@ static bool play_preview(FILE *file)
     bool enabled = false;
     esp_err_t err = ESP_OK;
     int rate = 0;
-    int samples_sent = 0;
+    uint64_t samples_sent = 0;
+    bool reached_end = false;
     size_t available = 0;
-    while (err == ESP_OK && (rate == 0 || samples_sent < rate * TEST_SECONDS)) {
+    while (err == ESP_OK) {
         if (available < 4096) {
             available += fread(input + available, 1, sizeof(input) - available, file);
         }
-        if (ferror(file) || available < 4) break;
+        if (ferror(file)) break;
+        if (available < 4) {
+            reached_end = feof(file);
+            break;
+        }
         int sync = MP3FindSyncWord(input, (int)available);
         if (sync < 0) {
+            if (feof(file)) {
+                reached_end = true; // Trailing bytes without a sync word.
+                break;
+            }
             input[0] = input[available - 1];
             available = 1;
             continue;
@@ -149,14 +158,15 @@ static bool play_preview(FILE *file)
     if (tx) ESP_ERROR_CHECK(i2s_del_channel(tx));
     MP3FreeDecoder(decoder);
     if (err != ESP_OK) printf("I2S error: %s\n", esp_err_to_name(err));
-    return rate > 0 && samples_sent >= rate * TEST_SECONDS && err == ESP_OK;
+    if (rate > 0) printf("Audio sent | %llu ms\n", (unsigned long long)(samples_sent * 1000 / rate));
+    return reached_end && samples_sent > 0 && err == ESP_OK;
 }
 
 static void access_track(unsigned track, bool play)
 {
     char path[32];
     snprintf(path, sizeof(path), "/sdcard/%u_mono.mp3", track);
-    printf("%s | %s\n", play ? "Preview" : "Motion | reading", path);
+    printf("%s | %s\n", play ? "Playing" : "Motion | reading", path);
     fflush(stdout);
 
     sdmmc_host_t host = SDSPI_HOST_DEFAULT();
@@ -188,9 +198,9 @@ static void access_track(unsigned track, bool play)
         if (file == NULL) {
             printf("Cannot open %s\n", path);
         } else if (play) {
-            bool complete = play_preview(file);
+            bool complete = play_track(file);
             fclose(file);
-            printf("Preview %s | %s\n", complete ? "complete" : "failed", path);
+            printf("Playback %s | %s\n", complete ? "complete" : "failed", path);
         } else {
             static unsigned char buffer[4096];
             size_t total = 0;
@@ -320,11 +330,22 @@ void app_main(void)
     int last_pir = -1;
     int last_enable = -1;
     TickType_t last_status = xTaskGetTickCount();
+    int stable_pir = 1; // Require a stable LOW before accepting the first HIGH.
+    int sampled_pir = gpio_get_level(PIR_GPIO);
+    TickType_t pir_changed_at = last_status;
     for (;;) {
         int pir_level = gpio_get_level(PIR_GPIO);
         int enable_level = gpio_get_level(PERIPH_EN);
-        bool motion = last_pir == 0 && pir_level == 1;
         TickType_t now = xTaskGetTickCount();
+        if (pir_level != sampled_pir) {
+            sampled_pir = pir_level;
+            pir_changed_at = now;
+        }
+        bool motion = false;
+        if (stable_pir != sampled_pir && now - pir_changed_at >= pdMS_TO_TICKS(PIR_DEBOUNCE_MS)) {
+            stable_pir = sampled_pir;
+            motion = stable_pir == 1;
+        }
         if (pir_level != last_pir || enable_level != last_enable
             || now - last_status >= pdMS_TO_TICKS(STATUS_INTERVAL_MS)) {
             printf("Awake | wake=%s | PIR GPIO0=%d | rail enable GPIO22=%d",
@@ -350,7 +371,8 @@ void app_main(void)
         if (motion && enable_level) {
             access_track(next_track, false);
             next_track = next_track % TRACK_COUNT + 1;
-            last_pir = gpio_get_level(PIR_GPIO);
+            // Samples taken during a blocking operation cannot establish stability.
+            pir_changed_at = xTaskGetTickCount();
             fflush(stdout);
         }
 
@@ -371,6 +393,8 @@ void app_main(void)
                 if (on) {
                     // Allow the peripheral rail, card and light divider to settle.
                     vTaskDelay(pdMS_TO_TICKS(200));
+                    stable_pir = 1;
+                    pir_changed_at = xTaskGetTickCount();
                 }
                 last_enable = -1;
                 printf("Commanded %s; pad readback: GPIO22=%d GPIO14=%d\n",
@@ -379,12 +403,14 @@ void app_main(void)
             } else if (strcmp(command, "play") == 0) {
                 if (gpio_get_level(PERIPH_EN)) {
                     access_track(1, true);
-                    last_pir = gpio_get_level(PIR_GPIO);
+                    stable_pir = 1;
+                    pir_changed_at = xTaskGetTickCount();
                 } else {
                     puts("Send on before play.");
                 }
             } else if (strcmp(command, "pir") == 0) {
-                printf("PIR GPIO0=%d\n", gpio_get_level(PIR_GPIO));
+                printf("PIR GPIO0=%d (raw), debounced=%d\n",
+                       gpio_get_level(PIR_GPIO), stable_pir);
                 printf("Wake source: %s\n", wake_source);
             } else if (strcmp(command, "sleep") == 0 || strcmp(command, "timer") == 0) {
                 bool use_timer = strcmp(command, "timer") == 0;
@@ -401,6 +427,8 @@ void app_main(void)
                     }
                 }
                 if (!pir_clear || (!use_timer && gpio_get_level(PIR_GPIO) != 0)) {
+                    stable_pir = 1;
+                    pir_changed_at = xTaskGetTickCount();
                     puts("Sleep canceled: PIR GPIO0 went HIGH. Let the sensor clear and retry.");
                 } else {
                     ESP_ERROR_CHECK(gpio_set_level(PERIPH_EN, 0));
