@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1510" height="1195" viewBox="0 0 1510 1195" role="img" aria-labelledby="title">
+<title id="title">Birdbox V2 continuous circuit drawing</title>
+<style>text{font-family:Arial,sans-serif;font-size:15px;fill:#181818}.title{font-size:30px;font-weight:bold}.b{font-weight:bold}.sm{font-size:13px}.end{text-anchor:end}.mid{text-anchor:middle}.w,.s{stroke:#181818;stroke-width:1.55}.w{fill:none}.s{fill:white}.halo{fill:none;stroke:white;stroke-width:7}circle{fill:#181818}</style>
+<rect width="1510" height="1195" fill="white"/>
+<text x="35" y="51" class="title">Birdbox V2 · Complete circuit</text>
+<text x="35" y="80" class="sm">Filled dots mark junctions. Wires that cross without a dot are separate. Module pin labels describe external connections.</text>
+<path class="w" d="M72 166H245 M72 206H245 M437 166H523 M600 166H710 M885 197H930V241H600 M523 241H492V320H1060 M437 215H468V277H86V1106H1410 M793 227V285H102V1106"/>
+<circle cx="102" cy="1106" r="3.3"/>
+<path class="w" d="M170 445V320H492 M210 820V1106 M1100 450H1060V320 M1215 530V534H1080V1106 M1100 565H1040V366 M1240 661V667H1070V1106 M1100 704H1030V366 M1240 856V1106 M820 897V862H920V366 M820 982V1106 M695 1021V1106 M929 1037V1106"/>
+<circle cx="210" cy="1106" r="3.3"/>
+<circle cx="695" cy="1106" r="3.3"/>
+<circle cx="820" cy="1106" r="3.3"/>
+<circle cx="929" cy="1106" r="3.3"/>
+<circle cx="1080" cy="1106" r="3.3"/>
+<circle cx="1070" cy="1106" r="3.3"/>
+<circle cx="1240" cy="1106" r="3.3"/>
+<circle cx="170" cy="320" r="3.3"/>
+<circle cx="1060" cy="320" r="3.3"/>
+<path class="w" d="M90 1106v14m-12 0h24m-19 6h14m-10 6h6"/>
+<text x="110" y="1130" class="b">System GND · TP4056 OUT−</text>
+<rect x="245" y="128" width="192" height="109" class="s"/>
+<text x="257" y="153" class="b">U3 · TP4056 charger</text>
+<text x="253" y="171" class="">B+</text>
+<text x="253" y="211" class="">B−</text>
+<text x="429" y="171" class="end">OUT+</text>
+<text x="429" y="220" class="end">OUT−</text>
+<text x="255" y="230" class="sm">USB-C charging</text>
+<rect x="710" y="128" width="175" height="99" class="s"/>
+<text x="722" y="153" class="b">U4 · XL63020</text>
+<text x="718" y="171" class="">VIN</text>
+<text x="877" y="202" class="end">VOUT</text>
+<text x="793" y="218" class="sm mid">GND IN / OUT</text>
+<path class="w" d="M72 166v13m-19 0h38m-29 12h20m-10 0v15"/>
+<text x="103" y="143" class="b">BT1 · LP103395</text>
+<text x="108" y="192" class="sm">3.7 V LiPo</text>
+<text x="98" y="173" class="">+</text>
+<text x="98" y="211" class="">−</text>
+<text x="455" y="142" class="b">SW1 · mechanically linked DPDT</text>
+<circle cx="523" cy="166" r="3.4" class="s"/><circle cx="600" cy="166" r="3.4" class="s"/>
+<path class="w" d="M526 165l66 -15"/>
+<text x="510" y="155" class="sm end">J5.1 / 1</text>
+<text x="611" y="155" class="sm">J5.2 / 2</text>
+<circle cx="523" cy="241" r="3.4" class="s"/><circle cx="600" cy="241" r="3.4" class="s"/>
+<path class="w" d="M526 240l66 -15"/>
+<text x="510" y="230" class="sm end">J7.2 / 5</text>
+<text x="611" y="230" class="sm">J7.1 / 4</text>
+<path class="w" stroke-dasharray="4 5" d="M552 160V235"/>
+<text x="620" y="204" class="sm">Pins 3 and 6 open</text>
+<text x="984" y="160" class="b">Charging or ESP32 USB: SW1 OFF.</text>
+<text x="984" y="186" class="">Battery operation: unplug both USB cables, then close SW1.</text>
+<text x="984" y="212" class="">Verify U4 output before attaching the 3.3 V rail.</text>
+<text x="105" y="312" class="b">+3V3_AON</text>
+<path class="w" d="M736 320v14M736 374v-8H1040 M650 320v19 M650 361v31H690V354H709 M650 392V409 M650 435V455H702 M702 511v32H650 M650 543v563 M390 480H561 M607 480H675 M632 480v19 M632 525v18H650"/>
+<rect x="642" y="339" width="16" height="22" class="s"/>
+<rect x="642" y="409" width="16" height="26" class="s"/>
+<rect x="561" y="473" width="46" height="14" class="s"/>
+<rect x="624" y="499" width="16" height="26" class="s"/>
+<text x="637" y="355" class="sm end">R1 100 kΩ</text>
+<text x="637" y="425" class="sm end">R4 1 kΩ</text>
+<text x="584" y="468" class="sm mid">R2 10 kΩ</text>
+<text x="620" y="520" class="sm end">R3 100 kΩ</text>
+<path class="w" d="M709 354h5m0-16v32m10-30v8m0 2v8m0 2v8m0-24h12V334m-12 30h12v10m-12-20h7v-10m-3 7l5 3l-5 3 M736 338H765V349 M765 362V369H736 M757 349H773 M757 361H773L765 350Z"/>
+<circle cx="650" cy="320" r="3.3"/>
+<circle cx="650" cy="392" r="3.3"/>
+<circle cx="736" cy="320" r="3.3"/>
+<circle cx="736" cy="366" r="3.3"/>
+<circle cx="632" cy="480" r="3.3"/>
+<circle cx="650" cy="543" r="3.3"/>
+<circle cx="650" cy="1106" r="3.3"/>
+<circle cx="920" cy="366" r="3.3"/>
+<circle cx="1030" cy="366" r="3.3"/>
+<circle cx="1040" cy="366" r="3.3"/>
+<text x="780" y="337" class="b">Q1 · NDP6020P</text>
+<text x="781" y="353" class="sm">1 G · 2 D (tab) · 3 S</text>
+<text x="932" y="358" class="b">+3V3_PERIPH</text>
+<circle cx="697" cy="480" r="22" class="s"/>
+<path class="w" d="M675 480h12m0-12v24m0-18l15-11v-8m-15 31l15 13v12m-7-17l6 4l-2-6"/>
+<text x="730" y="478" class="b">Q2 · PN2222A</text>
+<text x="730" y="500" class="sm">1 E · 2 B · 3 C (onsemi reference)</text>
+<rect x="145" y="445" width="245" height="375" class="s"/>
+<text x="157" y="470" class="b">U1 · Waveshare ESP32-C6-Zero</text>
+<text x="170" y="437" class="sm mid">3V3</text>
+<text x="210" y="839" class="sm mid">GND</text>
+<text x="159" y="508" class="sm">USB-C → PC</text>
+<text x="382" y="485" class="end">GPIO22</text>
+<rect x="1100" y="420" width="293" height="110" class="s"/>
+<text x="1112" y="445" class="b">J1 · PIR / AM312</text>
+<text x="1108" y="455" class="">1 VCC</text>
+<text x="1108" y="485" class="">2 OUT</text>
+<text x="1215" y="521" class="sm mid">3 GND</text>
+<rect x="1100" y="540" width="293" height="121" class="s"/>
+<text x="1195" y="558" class="b">U2 · MAX98357A</text>
+<text x="1108" y="570" class="">7 VIN</text>
+<text x="1108" y="591" class="">3 DIN</text>
+<text x="1108" y="613" class="">2 BCLK</text>
+<text x="1108" y="635" class="">1 LRCLK</text>
+<text x="1240" y="653" class="sm mid">6 GND</text>
+<text x="1260" y="575" class="sm">GAIN / SD_MODE open</text>
+<rect x="1100" y="673" width="293" height="183" class="s"/>
+<text x="1195" y="698" class="b">J2 · microSD</text>
+<text x="1108" y="709" class="">1 3V3</text>
+<text x="1108" y="732" class="">2 CS</text>
+<text x="1108" y="757" class="">3 MOSI</text>
+<text x="1108" y="782" class="">4 CLK</text>
+<text x="1108" y="807" class="">5 MISO</text>
+<text x="1240" y="847" class="sm mid">6 GND</text>
+<path class="halo" d="M390 532H985V480H1100"/>
+<path class="w" d="M390 532H985V480H1100"/>
+<text x="382" y="537" class="end">GPIO0</text>
+<path class="halo" d="M390 586H1100"/>
+<path class="w" d="M390 586H1100"/>
+<text x="382" y="591" class="end">GPIO1</text>
+<path class="halo" d="M390 608H1100"/>
+<path class="w" d="M390 608H1100"/>
+<text x="382" y="613" class="end">GPIO2</text>
+<path class="halo" d="M390 630H1100"/>
+<path class="w" d="M390 630H1100"/>
+<text x="382" y="635" class="end">GPIO3</text>
+<path class="halo" d="M390 727H1100"/>
+<path class="w" d="M390 727H1100"/>
+<text x="382" y="732" class="end">GPIO18</text>
+<path class="halo" d="M390 752H1100"/>
+<path class="w" d="M390 752H1100"/>
+<text x="382" y="757" class="end">GPIO19</text>
+<path class="halo" d="M390 777H1100"/>
+<path class="w" d="M390 777H1100"/>
+<text x="382" y="782" class="end">GPIO20</text>
+<path class="halo" d="M390 802H1100"/>
+<path class="w" d="M390 802H1100"/>
+<text x="382" y="807" class="end">GPIO21</text>
+<path class="w" d="M1393 598H1458V610 M1393 635H1458V625"/>
+<path class="w" d="M1450 610H1465L1483 598V636L1465 625H1450Z"/>
+<text x="1399" y="591" class="sm">SPK+</text>
+<text x="1399" y="654" class="sm">SPK−</text>
+<text x="1459" y="676" class="sm mid">4 Ω · 3 W</text>
+<text x="263" y="811" class="sm mid">GPIO14</text>
+<text x="314" y="811" class="sm mid">GPIO4</text>
+<text x="363" y="837" class="sm end">GPIO5</text>
+<path class="w" d="M263 820V945H481 M527 945H758V1052H970V945H929 M314 820V919H616V945 M363 820V871H888V940H833"/>
+<path class="halo" d="M809 871H831 M809 1052H831 M918 1052H940"/>
+<path class="w" d="M809 871H831 M809 1052H831 M918 1052H940"/>
+<rect x="481" y="938" width="46" height="14" class="s"/>
+<text x="504" y="930" class="sm mid">R5 100 kΩ</text>
+<path class="w" d="M695 945v36m-12 0h24m-24 10h24m-12 0v30"/>
+<text x="681" y="995" class="sm end">C1</text>
+<text x="706" y="1009" class="sm">100 nF</text>
+<path class="w" d="M929 945V985 M929 1020V1037 M833 935L824 940L833 945Z"/>
+<rect x="922" y="985" width="14" height="35" class="s"/>
+<path class="w" d="M902 986l15 8m-7 0l7 0l-4-6m-11 13l15 8m-7 0l7 0l-4-6"/>
+<text x="946" y="981" class="sm">J6.1</text>
+<text x="946" y="1005" class="sm">R6 · cabled LDR</text>
+<text x="946" y="1037" class="sm">J6.2</text>
+<rect x="812" y="897" width="16" height="85" class="s"/>
+<text x="796" y="897" class="sm">1</text>
+<text x="796" y="986" class="sm">3</text>
+<text x="851" y="932" class="sm">2</text>
+<text x="793" y="921" class="sm end">RV1</text>
+<text x="793" y="940" class="sm end">10 kΩ</text>
+<circle cx="616" cy="945" r="3.3"/>
+<circle cx="695" cy="945" r="3.3"/>
+<text x="35" y="1169" class="sm">Verify the physical PIR terminals and transistor lead order before assembly. This drawing follows the V2 motherboard design.</text>
+</svg>

@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="680" viewBox="0 0 1040 680" role="img" aria-labelledby="title description">
+  <title id="title">Birdbox V2 protoboard peripheral power switch</title>
+  <desc id="description">USB-powered ESP32-C6-Zero controls a PN2222A and NDP6020P high-side switch on a protoboard. A red LED in series with a 1 kiloohm resistor is the test load.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0L6 3L0 6Z" fill="#172532"/>
+    </marker>
+    <style>
+      text { font-family: Arial, sans-serif; fill: #172532; font-size: 15px; }
+      .title { font-size: 28px; font-weight: bold; }
+      .strong { font-weight: bold; }
+      .small { font-size: 13px; }
+      .wire { fill: none; stroke: #176253; stroke-width: 2.5; stroke-linejoin: round; }
+      .symbol { fill: white; stroke: #172532; stroke-width: 2; stroke-linejoin: round; }
+      .line { fill: none; stroke: #172532; stroke-width: 2; }
+      .dot { fill: #176253; }
+    </style>
+  </defs>
+  <rect width="1040" height="680" fill="white"/>
+  <text class="title" x="48" y="52">Birdbox V2 · Protoboard peripheral power test</text>
+  <text x="48" y="81">Power the ESP32 through USB. Connect only the circuit and test LED shown here.</text>
+
+  <!-- Board and connected nets -->
+  <rect class="symbol" x="48" y="112" width="215" height="423" rx="5"/>
+  <text class="strong" x="65" y="162">Waveshare</text>
+  <text class="strong" x="65" y="183">ESP32-C6-Zero</text>
+  <text x="65" y="217">USB-C → PC</text>
+  <text x="250" y="135" text-anchor="end">3V3</text>
+  <text x="250" y="412" text-anchor="end">GPIO22</text>
+  <text x="250" y="514" text-anchor="end">GND</text>
+  <path class="wire" d="M263 130H650V174 M450 130V191 M263 407H302 M376 407H518 M450 407V438 M450 476V509 M263 509H854 M450 229V249H574V222H587 M526 249V275 M526 313V367H554 M554 447V509 M650 270V299H854V342 M854 380V414 M854 444V509 M854 509V530"/>
+  <text class="strong" x="308" y="118">+3V3_AON</text>
+  <text class="strong" x="722" y="290">+3V3_PERIPH</text>
+
+  <!-- Resistors -->
+  <g class="symbol">
+    <rect x="441" y="191" width="18" height="38"/>
+    <rect x="517" y="275" width="18" height="38"/>
+    <rect x="302" y="398" width="74" height="18"/>
+    <rect x="441" y="438" width="18" height="38"/>
+    <rect x="845" y="342" width="18" height="38"/>
+  </g>
+  <text x="434" y="206" text-anchor="end">R1 · 100 kΩ</text>
+  <text x="512" y="299" text-anchor="end">R4 · 1 kΩ</text>
+  <text x="339" y="387" text-anchor="middle">R2 · 10 kΩ</text>
+  <text x="436" y="460" text-anchor="end">R3 · 100 kΩ</text>
+  <text x="877" y="365">RTEST · 1 kΩ</text>
+
+  <!-- Q1 P-channel MOSFET, source on top, drain on bottom -->
+  <g class="line">
+    <path d="M587 222H604 M604 199V245 M616 199V211 M616 216V228 M616 233V245 M616 205H650V174 M616 239H650V270 M616 222H640V205"/>
+    <path d="M622 222H637" marker-end="url(#arrow)"/>
+    <!-- Body diode, anode at drain, cathode at source -->
+    <path d="M650 187H680V212 M680 235V258H650 M670 212H690 M670 235H690L680 214Z"/>
+  </g>
+  <text class="strong" x="710" y="185">Q1 · NDP6020P</text>
+  <text class="small" x="710" y="206">P-channel MOSFET</text>
+  <text class="small" x="566" y="209">1 G</text>
+  <text class="small" x="662" y="166">3 S</text>
+  <text class="small" x="662" y="272">2 D (tab)</text>
+
+  <!-- Q2 NPN, emitter arrow points away from base -->
+  <g class="line">
+    <circle cx="545" cy="407" r="31"/>
+    <path d="M518 407H532 M532 388V426 M532 397L554 380V367 M532 417L554 434V447"/>
+    <path d="M542 425L552 433" marker-end="url(#arrow)"/>
+  </g>
+  <text class="small" x="486" y="399">2 B</text>
+  <text class="small" x="569" y="369">3 C</text>
+  <text class="small" x="569" y="455">1 E</text>
+  <text class="strong" x="612" y="402">Q2 · PN2222A</text>
+  <text class="small" x="612" y="422">NPN · verify actual lead order</text>
+
+  <!-- LED anode up, cathode down, and ground -->
+  <path class="symbol" d="M843 414H865L854 438Z M841 438H867 M854 438V444"/>
+  <path class="line" d="M867 424L883 410" marker-end="url(#arrow)"/>
+  <path class="line" d="M874 433L890 419" marker-end="url(#arrow)"/>
+  <text x="900" y="427">Red LED</text>
+  <text class="small" x="873" y="452">Cathode → GND</text>
+  <path class="line" d="M840 530H868 M845 536H863 M850 542H858"/>
+  <text class="strong" x="744" y="532">GND</text>
+  <g class="dot">
+    <circle cx="450" cy="130" r="4"/>
+    <circle cx="526" cy="249" r="4"/>
+    <circle cx="450" cy="407" r="4"/>
+    <circle cx="450" cy="509" r="4"/>
+    <circle cx="554" cy="509" r="4"/>
+    <circle cx="854" cy="509" r="4"/>
+  </g>
+  <g fill="#172532">
+    <circle cx="650" cy="187" r="3"/>
+    <circle cx="650" cy="258" r="3"/>
+    <circle cx="640" cy="205" r="3"/>
+  </g>
+  <path d="M48 568H992" stroke="#c6d3db"/>
+  <text x="48" y="601">Terminal: on → GPIO22 HIGH → LED lights.   off → GPIO22 LOW → LED goes dark.</text>
+  <text x="48" y="629">Measure voltage between +3V3_PERIPH and GND. Expect about 3.3 V when on.</text>
+  <text class="small" x="48" y="653">Q1 reference leads 1–2–3 = G–D–S. Q2 onsemi reference leads 1–2–3 = E–B–C.</text>
+</svg>
