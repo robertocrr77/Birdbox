@@ -3614,7 +3614,7 @@
 			(embedded_fonts no)
 		)
 	)
-	(text "LIGHT SENSOR - external bare LDR via J6\nGPIO14 -> R5 47k -> GPIO4 -> LDR -> GND\nC1 100n filters ADC; allow 30ms settling.\nDark >100k for 3s; bright <90k; night check 30s.\nR6 is external: no guessed LDR package footprint."
+	(text "LIGHT SENSOR - external bare LDR via J6\nGPIO14 -> R5 100k -> GPIO4 -> LDR -> GND\nC1 100n filters ADC; allow 30ms settling.\nDark >100k for 3s; bright <90k; night check 30s.\nR6 is external: no guessed LDR package footprint."
 		(exclude_from_sim no)
 		(at 300 60 0)
 		(effects
@@ -5179,7 +5179,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "47k"
+		(property "Value" "100k"
 			(at 323.04 83.82 0)
 			(show_name no)
 			(do_not_autoplace no)

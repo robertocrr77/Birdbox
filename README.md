@@ -6,6 +6,20 @@ This README consolidates the project history, wiring, firmware behavior, setup, 
 
 ## Current status
 
+### V2 breadboard prototype
+
+The Stage 2 monitor automatically reports the wake source, PIR level and GPIO22 rail-enable readback on changes and every five seconds while awake. If USB re-enumerates after deep sleep, reopen the monitor with `monitor --no-reset` to preserve the wake cause.
+
+The Stage 2 `timer` command runs a 10-second timer-only deep sleep to check wake separately from the PIR. The `sleep` command samples GPIO0 for two seconds before arming PIR wake and cancels if it sees HIGH. The `pir` command reports the current pin level and the last startup or wake cause.
+
+The user confirmed the Stage 1 external LED switching test and the [Stage 2 PIR deep-sleep wake test](resources/V2-Electrical-Wiring.md#breadboard-stage-2--pir-deep-sleep-wake) on the USB-powered breadboard. The always-powered PIR on GPIO0 wakes the ESP32 and the external LED lights. Serial output after wake was missing and troubleshooting was deferred. Sleep current and operation under the full peripheral load remain unverified.
+
+The test firmware lights the onboard GPIO8 RGB LED on `on` and turns it off on `off` or reset. This indicates the terminal command state. It also drives GPIO14 as a reference and prints digital pad readbacks for GPIO22 and GPIO14. Verify connector voltages with a meter. Keep the light circuit disconnected during the test.
+
+[Complete V2 circuit with continuous wiring (SVG)](resources/V2-Continuous-Circuit.svg) · [V2 diagram with net labels (SVG)](resources/V2-Complete-Electrical-Diagram.svg) · [Stage 1 protoboard power diagram (SVG)](resources/V2-Protoboard-Power.svg)
+
+The ordered parts have arrived. See the [V2 electrical wiring and breadboard guide](resources/V2-Electrical-Wiring.md) for the battery-to-load path, signal wiring and test firmware build and flash commands. The standalone [testing.c](tests/peripheral-power/main/testing.c) starts with GPIO22 LOW on cold boot and controls the same high-side switch as the player.
+
 ### V2 motherboard routing
 
 The saved two-layer PCB is routed. C1 moved closer to GPIO4. Signal traces
@@ -41,14 +55,14 @@ peripheral power, a photoresistor night inhibit and RTC playlist retention.
 GPIO4 reads light and GPIO14 excites the divider. Both added pins were checked
 against the official Waveshare pinout image (`resources/esp32-c6-pinout.webp`).
 
-Added R5 47k and C1 100n, plus J6 for a cabled bare LDR (R6, excluded from PCB).
-J6 pin 1 is LIGHT_ADC_GPIO4; pin 2 is GND. Divider: GPIO14 -> 47k -> GPIO4
+Added R5 100k and C1 100n, plus J6 for a cabled bare LDR (R6, excluded from PCB).
+J6 pin 1 is LIGHT_ADC_GPIO4; pin 2 is GND. Divider: GPIO14 -> 100k -> GPIO4
 -> LDR -> GND, with 100n from GPIO4 to GND. GPIO14 is on while awake and held
 LOW in sleep. Component footprints require comparison with actual parts.
 
 User measurements: about 7k with lights on, 88k with hallway lighting; both
 permit playback. Above nominal 100k for 3 seconds enters night; below 90k
-returns to day. Initial calibrated ADC thresholds are 2245/2168 mV assuming
+returns to day. Nominal ADC thresholds are 1650/1563 mV assuming
 3.300 V excitation. These require physical calibration, particularly the
 small margin between 88k and 90k. Darkness fades playback over about 200 ms.
 The interrupted track is consumed. Night disables PIR wake and checks light
@@ -56,8 +70,9 @@ every 30 seconds; daylight return waits for new motion. Day idle also uses
 deep sleep and periodic light checks. A held-HIGH PIR waits for LOW to rearm.
 The six-track index survives deep sleep; cold reset starts at track 1.
 
-ESP-IDF 5.3.1 ESP32-C6 build passed. Host C light-policy tests passed and KiCad
-ERC reported zero errors/warnings. Exported schematic nets match PCB pads.
+The 100 kOhm R5 revision passed the ESP-IDF 5.3.1 ESP32-C6 build and KiCad
+ERC, DRC and schematic parity checks. The original host light-policy tests
+passed before the resistor revision.
 No flash or physical test was performed. Battery supply/module validation,
 rail timing, back-power and sleep-current checks
 are still required. See [V2 light circuit and behavior](resources/V2-Light-Sensor.md)

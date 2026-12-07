@@ -1,6 +1,6 @@
 # V2 light sensing and sleep — 2026-11-17
 
-Implemented in the schematic, unrouted PCB and firmware. Not flashed or tested
+Implemented in the schematic, routed PCB and firmware. Not flashed or tested
 on hardware. Active firmware marker is `FW=birdbox-v2-light`.
 The old USB prototype wiring is incompatible: PIR moves from GPIO22 to GPIO0;
 GPIO22 now controls Q2 and the peripheral power switch.
@@ -8,14 +8,14 @@ GPIO22 now controls Q2 and the peripheral power switch.
 ## Added circuit
 
 ```text
-GPIO14 ---- R5 47k ----+---- GPIO4 / ADC1_CH4
+GPIO14 ---- R5 100k ----+---- GPIO4 / ADC1_CH4
                       |
                       +---- C1 100n ---- GND
                       |
                       +---- J6 pin 1 ---- bare LDR ---- J6 pin 2 ---- GND
 ```
 
-- R5: 47 kOhm, preferably 1%, axial through-hole, 7.62 mm footprint pitch.
+- R5: 100 kOhm, preferably 1%, axial through-hole, 7.62 mm footprint pitch.
 - C1: 100 nF ceramic, through-hole, 5 mm pitch reference footprint. Compare
   actual capacitor dimensions to the selected footprint before fabrication.
 - J6: two-pin 2.54 mm header for the cabled bare photoresistor. The LDR has
@@ -37,20 +37,20 @@ The user measured about 7 kOhm with lights on and 88 kOhm with hallway
 illumination; both should permit playback. Agreed night entry is above
 100 kOhm for three seconds, daylight return below 90 kOhm.
 
-With this divider, `Vadc = Vexcitation * Rldr / (47000 + Rldr)`.
+With this divider, `Vadc = Vexcitation * Rldr / (100000 + Rldr)`.
 Nominal values at 3.300 V are:
 
 | LDR | ADC voltage | Meaning |
 | --- | --- | --- |
-| 7 kOhm | 428 mV | Normal bright condition |
-| 88 kOhm | 2151 mV | Hallway illumination; allowed |
-| 90 kOhm | 2168 mV | Return to day below this voltage |
-| 100 kOhm | 2245 mV | Confirm night above this voltage |
+| 7 kOhm | 216 mV | Normal bright condition |
+| 88 kOhm | 1545 mV | Hallway illumination; allowed |
+| 90 kOhm | 1563 mV | Return to day below this voltage |
+| 100 kOhm | 1650 mV | Confirm night above this voltage |
 
 These are calculated starting values, not calibrated resistance measurements.
 ADC curve-fitting calibration converts readings to mV, but GPIO HIGH voltage,
-the actual 47k value, sensor placement, ADC error and component tolerances
-still affect thresholds. The 88k reading is only about 17 mV below the return
+the actual 100k value, sensor placement, ADC error and component tolerances
+still affect thresholds. The 88k reading is only about 18 mV below the return
 threshold: validate repeatability and adjust after assembly. Log readings via
 the `light` tag, then tune `LIGHT_NIGHT_MV` and `LIGHT_DAY_MV` in
 `main/light_policy.h`. Firmware averages eight ADC readings per measurement.

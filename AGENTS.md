@@ -15,12 +15,12 @@ excluded from CMake. No flash or physical test has been performed.
 GPIO0=PIR EXT1 wake; GPIO22=peripheral enable; GPIO5=volume;
 GPIO4=light ADC1_CH4; GPIO14=light divider excitation. GPIO4/14 exposure was
 checked against the exact Waveshare pinout, saved in resources/esp32-c6-pinout.webp.
-Schematic/PCB include R5 47k, C1 100n and J6 for external LDR R6. J6 1=ADC4,
+Schematic/PCB include R5 100k, C1 100n and J6 for external LDR R6. J6 1=ADC4,
 2=GND. Divider GPIO14 -> R5 -> ADC4 -> LDR -> GND; C1 ADC4 to GND.
 GPIO14 is HIGH while awake and held LOW during sleep. GPIO4 is also a strapping
 pin: boot/reset testing across light conditions remains required.
 User measured 7k and 88k in allowed lighting. Night above 100k for 3 seconds;
-day below 90k. Starting calibrated thresholds 2245/2168 mV assume 3.300 V
+day below 90k. Nominal ADC thresholds 1650/1563 mV assume 3.300 V
 excitation and need assembled calibration. Night uses timer-only sleep with
 30-second checks; daytime uses PIR + timer and LOW rearm if PIR already HIGH.
 No autoplay on boot/daylight return; retain six-track index across sleep;

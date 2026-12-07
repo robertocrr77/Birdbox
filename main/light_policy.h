@@ -2,10 +2,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-// Divider: GPIO14 -> 47k -> GPIO4 -> LDR -> GND.
+// Divider: GPIO14 -> 100k -> GPIO4 -> LDR -> GND.
 // Nominal voltages at 3.3 V excitation; calibrate on assembled hardware.
-#define LIGHT_NIGHT_MV 2245 // 100k LDR
-#define LIGHT_DAY_MV 2168   // 90k LDR
+#define LIGHT_NIGHT_MV 1650 // 100k LDR
+#define LIGHT_DAY_MV 1563   // 90k LDR
 #define LIGHT_CONFIRM_US 3000000LL
 
 typedef struct {
