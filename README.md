@@ -8,6 +8,21 @@ This README consolidates the project history, wiring, firmware behavior, setup, 
 
 ### V2 breadboard prototype
 
+**2026-12-07 breadboard status.** The ESP32 is flashed with the USB debug build of the motherboard firmware,
+[`main/main.c`](main/main.c), with `BIRDBOX_BENCH_PREPOWER_SD=ON`. The physical
+wiring is still the existing USB-powered breadboard wiring. No battery or
+charger module, external voltage regulator, volume potentiometer, or main
+power switch is installed. The external control LED remains connected to
+`3V3_PERIPH`.
+
+While USB was still plugged in, the external control LED was dark. The firmware
+logged that it commanded GPIO22 HIGH before motion, and the microSD timed out
+during initialization on two attempts. Night mode blocks motion playback in
+this build while leaving the rail commanded on. The actual rail voltage has
+yet to be measured. USB was unplugged at the end of the session. For the next
+check, reconnect USB and measure between 3V3 and GND at the microSD module with
+the same build running.
+
 The Stage 2 monitor automatically reports the wake source, PIR level and GPIO22 rail-enable readback on changes and every five seconds while awake. If USB re-enumerates after deep sleep, reopen the monitor with `monitor --no-reset` to preserve the wake cause.
 
 The Stage 2 `timer` command runs a 10-second timer-only deep sleep to check wake separately from the PIR. The `sleep` command samples GPIO0 for two seconds before arming PIR wake and cancels if it sees HIGH. The `pir` command reports the current pin level and the last startup or wake cause.
@@ -53,6 +68,30 @@ The switch's DC current rating and assembled behavior still need verification.
 
 ### V2 light sensing and deep sleep — 2026-11-17
 
+For USB sensor diagnostics, build from the Birdbox root with
+`idf.py -B build/usb-debug -D BIRDBOX_USB_DEBUG=ON build` and flash that build.
+It keeps USB connected, reports the light reading and PIR level in one status
+line per second, logs idle PIR rising edges immediately, and plays a
+track on each accepted daytime motion edge. The peripheral rail stays off
+while idle. Use the regular `build` directory for battery operation and deep
+sleep.
+
+For the SD startup comparison, add `-D BIRDBOX_BENCH_PREPOWER_SD=ON` to the
+motherboard firmware's USB debug build command. This keeps the shared SD and amplifier supply on
+from startup so the first mount happens after the card has had time to power
+up. Set the option to `OFF` to restore rail switching in the same build folder.
+
+After the standalone breadboard firmware worked on the same hardware, the
+motherboard firmware adopted its full GPIO configuration for `PERIPH_EN`
+(GPIO22) and light excitation (GPIO14). The USB debug build now logs the
+GPIO22 pad readback after commanding the rail on. Hardware verification of
+this motherboard firmware change is pending.
+
+On 2026-12-07, the USB debug build reported PIR LOW → HIGH → LOW and valid
+light readings. Covering the sensor kept the reading above 1650 mV for three
+seconds and selected timer-only wake. Uncovering it dropped the reading to
+185 mV and restored daytime PIR wake planning. This test kept the board awake.
+
 Active firmware is `FW=birdbox-v2-light`. The volume knob ranges from mute to
 30% digital amplitude. V2 implements motion wake, switched
 peripheral power, a photoresistor night inhibit and RTC playlist retention.
@@ -70,7 +109,11 @@ permit playback. Above nominal 100k for 3 seconds enters night; below 90k
 returns to day. Nominal ADC thresholds are 1650/1563 mV assuming
 3.300 V excitation. These require physical calibration, particularly the
 small margin between 88k and 90k. Darkness fades playback over about 200 ms.
-The interrupted track is consumed. Night disables PIR wake and checks light
+The interrupted track is consumed and logged as stopped after the fade.
+On accepted motion, playback starts after the 200 ms rail settling interval
+and SD and I2S initialization. The first-audio latency has yet to be measured.
+I2S sample-rate failures go through playback cleanup and the failure cooldown.
+Night disables PIR wake and checks light
 every 30 seconds; daylight return waits for new motion. Day idle also uses
 deep sleep and periodic light checks. A held-HIGH PIR waits for LOW to rearm.
 The six-track index survives deep sleep; cold reset starts at track 1.

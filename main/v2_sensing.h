@@ -26,7 +26,9 @@ static int64_t last_light_log = -1000000;
 static int64_t last_volume_log;
 static RTC_DATA_ATTR unsigned next_track;
 static RTC_DATA_ATTR bool saved_night;
+#ifndef BIRDBOX_USB_DEBUG
 static RTC_DATA_ATTR bool armed_for_high;
+#endif
 static RTC_DATA_ATTR uint32_t rtc_cookie;
 
 static void v2_sense(void)
@@ -46,13 +48,23 @@ static void v2_sense(void)
     }
     if (light_valid && adc_cali_raw_to_voltage(light_calibration, total / 8, &light_mv) != ESP_OK)
         light_valid = false;
+#ifndef BIRDBOX_USB_DEBUG
     bool previous_night = light_policy.night;
+#endif
     light_policy_update(&light_policy, light_valid, light_mv, esp_timer_get_time());
+#ifdef BIRDBOX_USB_DEBUG
+    if (now - last_light_log >= 1000000) {
+        ESP_LOGI(TAG, "Status: PIR=%d light=%dmV valid=%d night=%d",
+                 gpio_get_level(PIR_INPUT), light_mv, light_valid, light_policy.night);
+        last_light_log = now;
+    }
+#else
     if (previous_night != light_policy.night || now - last_light_log >= 1000000) {
         ESP_LOGI("light", "ADC=%dmV valid=%d night=%d; limits night>%d day<%d mV",
                  light_mv, light_valid, light_policy.night, LIGHT_NIGHT_MV, LIGHT_DAY_MV);
         last_light_log = now;
     }
+#endif
     if (!peripherals_on) return;
     total = 0;
     for (int i = 0; i < 8; ++i) {
@@ -103,6 +115,7 @@ static void v2_safe_interfaces(void)
     }
 }
 
+#ifndef BIRDBOX_USB_DEBUG
 static void v2_sleep(bool suppress_motion)
 {
     v2_safe_interfaces();
@@ -127,3 +140,4 @@ static void v2_sleep(bool suppress_motion)
              next_track + 1);
     esp_deep_sleep_start();
 }
+#endif

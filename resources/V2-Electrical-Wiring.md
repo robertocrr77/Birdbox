@@ -4,6 +4,20 @@
 
 This diagram follows the V2 KiCad netlist and includes the direct battery and speaker wiring outside the motherboard. Match terminals to the actual modules before applying power. ESP32 numbers below are GPIO labels.
 
+## Current USB breadboard setup
+
+As of 2026-12-07, the existing breadboard wiring is still in place with the
+USB debug build of the motherboard firmware (`main/main.c`) flashed. The ESP32 is powered by USB. The
+battery and charger module, external voltage regulator, volume potentiometer,
+and main power switch are absent from this setup. The external control LED
+remains wired to `3V3_PERIPH`.
+
+The control LED was dark before USB was unplugged. The motherboard firmware reported
+that it commanded GPIO22 HIGH from startup, but the microSD initialization
+timed out twice. The LED observation refers to the external rail indicator.
+Measure 3V3 to GND at the SD module with USB reconnected to verify the switched
+rail at the load.
+
 ## Power distribution
 
 ```text

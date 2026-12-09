@@ -7,6 +7,13 @@ synchronized with firmware changes. This context was reconciled with saved
 main/main.c and README.md on 2026-11-10; no new build or hardware test was
 performed as part of that documentation update.
 
+Before handing off a motherboard firmware change, statically review your own
+changes and the affected paths in `main/main.c` and its headers for errors and
+inconsistencies. Compare GPIO setup with the working breadboard firmware where
+they control the same hardware. Check both regular and USB debug configurations,
+including startup, error cleanup, playback and sleep. Report actionable findings
+and distinguish static review, build verification and hardware verification.
+
 ## Active V2 implementation — 2026-11-17
 
 This section supersedes the V1 saved-source descriptions below. Active main/main.c
