@@ -1,6 +1,6 @@
 {
     "cmake.sourceDirectory": "${workspaceFolder}",
-    "idf.buildPath": "${workspaceFolder}/build/usb-debug",
+    "idf.buildPath": "${workspaceFolder}/build",
     "idf.enableSizeTaskAfterBuildTask": false,
     "idf.currentSetup": "C:/Users/Familie_Ruvalcaba/Documents/Arduino/Espressif/frameworks/esp-idf-v5.3.1/",
     "idf.flashType": "UART",
@@ -9,6 +9,6 @@
     "clangd.arguments": [
       "--background-index",
       "--query-driver=**",
-      "--compile-commands-dir=c:\\Users\\Familie_Ruvalcaba\\Documents\\Projects\\Birdbox/build/usb-debug"
+      "--compile-commands-dir=c:\\Users\\Familie_Ruvalcaba\\Documents\\Projects\\Birdbox/build"
     ]
 }

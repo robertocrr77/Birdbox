@@ -8,6 +8,17 @@ This README consolidates the project history, wiring, firmware behavior, setup, 
 
 ### V2 breadboard prototype
 
+**2026-12-10 battery test.** The user confirmed sleep, night mode, wake,
+daylight return, charging, and main switch operation. Playback was tested over
+USB, and the user is skipping a separate battery playback test. Reported
+current is approximately 30 mA during playback and 560 µA during sleep.
+The measurement points were not specified. Battery runtime remains unmeasured.
+
+**2026-12-09 sleep and wake test.** The regular motherboard firmware was
+flashed and verified over COM6. The user confirmed that the USB-powered
+breadboard sleeps and wakes. The report did not identify the wake source or
+confirm the separate dark-room timer and daylight rearm checks.
+
 **2026-12-07 breadboard status.** The ESP32 is flashed with the USB debug build of the motherboard firmware,
 [`main/main.c`](main/main.c), with `BIRDBOX_BENCH_PREPOWER_SD=ON`. The physical
 wiring is still the existing USB-powered breadboard wiring. No battery or
@@ -121,7 +132,8 @@ The six-track index survives deep sleep; cold reset starts at track 1.
 The 100 kOhm R5 revision passed the ESP-IDF 5.3.1 ESP32-C6 build and KiCad
 ERC, DRC and schematic parity checks. The original host light-policy tests
 passed before the resistor revision.
-No flash or physical test was performed. Battery supply/module validation,
+No flash or physical test was performed for the November 17 revision check.
+See the breadboard status above for later hardware tests. Battery supply/module validation,
 rail timing, back-power and sleep-current checks
 are still required. See [V2 light circuit and behavior](resources/V2-Light-Sensor.md)
 for complete wiring, calibration, test scope and acceptance checks.

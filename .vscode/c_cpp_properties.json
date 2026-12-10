@@ -2,7 +2,7 @@
     "configurations": [
         {
             "name": "ESP32-C6",
-            "compileCommands": "c:\\Users\\Familie_Ruvalcaba\\Documents\\Projects\\Birdbox\\build\\usb-debug\\compile_commands.json"
+            "compileCommands": "c:\\Users\\Familie_Ruvalcaba\\Documents\\Projects\\Birdbox\\build\\compile_commands.json"
         }
     ],
     "version": 4

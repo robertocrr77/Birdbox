@@ -18,7 +18,14 @@ and distinguish static review, build verification and hardware verification.
 
 This section supersedes the V1 saved-source descriptions below. Active main/main.c
 is V2, marker FW=birdbox-v2-light. Original V1 is main/main-v1.c.reference,
-excluded from CMake. No flash or physical test has been performed.
+excluded from CMake. On 2026-12-09, the regular motherboard firmware was
+flashed to the USB-powered breadboard and the user confirmed sleep and wake.
+The wake source and dark-room timer and rearm checks were not reported.
+On 2026-12-10, the user confirmed sleep, night mode, wake, daylight return,
+charging, and main switch operation. Playback was tested over USB. The user
+is skipping a separate battery playback test. The user reported approximately
+30 mA during playback and 560 µA during sleep. See README.md for measurement
+context. Battery runtime remains unmeasured.
 GPIO0=PIR EXT1 wake; GPIO22=peripheral enable; GPIO5=volume;
 GPIO4=light ADC1_CH4; GPIO14=light divider excitation. GPIO4/14 exposure was
 checked against the exact Waveshare pinout, saved in resources/esp32-c6-pinout.webp.
@@ -34,7 +41,8 @@ No autoplay on boot/daylight return; retain six-track index across sleep;
 darkness-interrupted tracks are consumed. Fade approximately 200 ms, close file,
 drain I2S, unmount SD/free SPI, float interfaces and switch rail OFF.
 3/5 second success/failure cooldowns retained. Mount failures consume the trigger
-and retry on the next new motion. All source code is unverified on hardware.
+and retry on the next new motion. See README.md for hardware test evidence
+and remaining acceptance checks.
 ESP-IDF 5.3.1 esp32c6 build and host C light-policy tests passed; KiCad ERC has
 zero errors/warnings and exported nets match PCB pads. The PCB is now routed
 with a B.Cu ground pour and passes KiCad DRC and schematic parity.
