@@ -6,6 +6,63 @@ This README consolidates the project history, wiring, firmware behavior, setup, 
 
 ## Current status
 
+### V2.5 motherboard history — 2026-12-25
+
+The user has transferred the components to the motherboard. This revision
+supersedes the USB and sleep behavior described below. Earlier measurements
+and breadboard tests do not verify the assembled motherboard.
+
+**Installation.** Use ESP-IDF 5.3.1 for esp32c6. New configurations select
+`partitions.csv` from sdkconfig.defaults. For an existing single-app sdkconfig,
+select **Partition Table → Custom partition table CSV** in `idf.py menuconfig`
+and use `partitions.csv`. The table preserves NVS, PHY and factory offsets and
+adds 64 KiB at 0x110000. Use **flash** for the first installation so the
+partition table is updated. An app-only update would leave history unavailable.
+Do not erase flash to update the firmware. A full chip erase destroys history.
+
+Set SW1 OFF before connecting the ESP32 USB data cable to a computer. Use the
+actual port in place of COMx. From an activated ESP-IDF shell run
+
+```powershell
+idf.py -B build/log-regular build
+idf.py -B build/log-regular -p COMx flash
+idf.py -B build/log-regular -p COMx monitor --no-reset
+```
+
+Send `DEBUG ON` to see `FW=birdbox-v2-light-log`. A serial terminal at 115200 with Enter
+sending CR or LF also works. The regular image stays awake while it detects
+an active USB data host, even with the terminal closed. Motion playback still
+works. Battery operation retains PIR/timer sleep. A sleeping CPU cannot accept
+commands. If needed, reset with the computer connected, which adds a BOOT row.
+The USB debug image stays awake unconditionally. Both images start quiet.
+Send commands when idle. Processing pauses during playback and cooldown.
+Commands ignore case. Reset and deep sleep switch diagnostics off. Early ROM
+and ESP-IDF startup messages may still appear before the application starts.
+Quiet mode suppresses live warnings and errors too. Event recording and
+command responses remain active.
+
+| Command | Result |
+|---|---|
+| `DEBUG` | Toggle live diagnostics. `DEBUG ON` and `DEBUG OFF` set the state explicitly. Enabling prints the build marker, then PIR, light and night status every second. Playback adds SD, volume, decoder, timing and error messages. |
+| `LOG` | Up to 1,000 events, oldest first. Each new event replaces the oldest once full. |
+| `STATS` | Retained boots, completed tracks, dark stops, night entries, errors, approximate audio seconds submitted to I2S including partial tracks, and usage. |
+| `CLEAR` | Send `Y` and Enter within 15 seconds to logically clear history and statistics. `N` cancels. Old bytes remain until sector reuse. |
+
+Elapsed HH:MM:SS restarts on reset and includes deep sleep via RTC time.
+Each attempt records its end time, track, night state, light in mV, last
+knob gain in percent (30% ceiling) and result. A dash means unavailable.
+Results include OK, DARK_STOP, ADC_STOP, SD_ERROR, FILE_ERROR, MP3_ERROR
+and I2S_ERROR. BOOT, NIGHT_ENTER, NIGHT_EXIT and light sensor faults have
+separate rows. Routine timer wakes are omitted. Firmware defers playback
+writes until shutdown, so sudden power loss can lose the current attempt.
+Records have sequence numbers and checksums. The scanner skips incomplete
+records. The log works without microSD.
+
+**Motherboard checks pending.** Verify USB command output and confirmation,
+power-cycle retention, battery sleep and wake, night transitions, all six
+tracks, a missing-card error and recovery, and a long LOG transfer. Repeat
+current measurements on the assembled board.
+
 ### V2 breadboard prototype
 
 **2026-12-10 battery test.** The user confirmed sleep, night mode, wake,
@@ -81,7 +138,7 @@ The switch's DC current rating and assembled behavior still need verification.
 
 For USB sensor diagnostics, build from the Birdbox root with
 `idf.py -B build/usb-debug -D BIRDBOX_USB_DEBUG=ON build` and flash that build.
-It keeps USB connected, reports the light reading and PIR level in one status
+It keeps USB connected. With `DEBUG ON`, it reports the light reading and PIR level in one status
 line per second, logs idle PIR rising edges immediately, and plays a
 track on each accepted daytime motion edge. The peripheral rail stays off
 while idle. Use the regular `build` directory for battery operation and deep

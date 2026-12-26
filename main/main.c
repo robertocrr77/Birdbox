@@ -30,8 +30,8 @@
 #define PIR_POLL_MS 20
 // 1 enables motion-triggered audio; 0 runs only the sensor monitor.
 #define ENABLE_AUDIO_PLAYBACK 1
-#define ENABLE_DECODER_DEBUG 0
-#define ENABLE_VOLUME_DEBUG 0 // Raw knob readings once per second while testing.
+static bool debug_enabled; // Volatile session setting, owned by the controller.
+static void set_debug(bool enabled);
 // Potentiometer full-scale ceiling; keep conservative for the small speaker.
 #define VOLUME_PERCENT 30
 #define VOLUME_ADC_CHANNEL ADC_CHANNEL_5 // ADC1 channel 5 = exposed GPIO5
@@ -46,7 +46,7 @@
 #define DMA_DESCRIPTORS 12
 #define DMA_FRAMES 480
 
-#define DECODER_LOGI(...) do { if (ENABLE_DECODER_DEBUG) { ESP_LOGI(__VA_ARGS__); } } while (0)
+#define DECODER_LOGI(...) do { if (debug_enabled) { ESP_LOGI(__VA_ARGS__); } } while (0)
 
 typedef struct {
     uint64_t read_us, decode_us, prepare_us, pace_us, audio_us;
@@ -87,6 +87,10 @@ static atomic_int volume_gain_q15 = 0; // Start muted until the first valid ADC 
 
 
 #include "v2_sensing.h"
+#include "event_log.h"
+
+static enum event_kind outcome;
+static uint64_t played_us;
 
 static esp_err_t write_audio(const int16_t *data, size_t bytes)
 {
@@ -103,6 +107,7 @@ static void silence(unsigned seconds)
         unsigned count = remaining > 1152 ? 1152 : remaining;
         esp_err_t err = write_audio(stereo, count * 2 * sizeof(int16_t));
         if (err != ESP_OK) {
+            outcome = I2S_ERROR;
             ESP_LOGW(TAG, "Silence drain failed: %s; continuing shutdown", esp_err_to_name(err));
             break;
         }
@@ -126,12 +131,14 @@ static bool skip_id3(FILE *file)
 
 static bool play_mp3(const char *path)
 {
+    outcome = FILE_ERROR;
     FILE *file = fopen(path, "rb");
     if (!file) {
         ESP_LOGE(TAG, "Cannot open %s: %s. Check the card root directory.",
                  path, strerror(errno));
         return false;
     }
+    outcome = MP3_ERROR;
     bool ok = skip_id3(file);
     size_t available = 0;
     unsigned frames = 0;
@@ -145,12 +152,14 @@ static bool play_mp3(const char *path)
     }
     ESP_LOGI(TAG, "Playing %s (potentiometer volume; maximum %d%%)", path, VOLUME_PERCENT);
     int64_t fade_start = -1;
+    enum event_kind fade_reason = DARK_STOP;
     int fade_gain = 0;
     bool faded_out = false;
     while (ok) {
         v2_sense();
         if ((light_policy.night || !light_valid) && fade_start < 0) {
             fade_start = esp_timer_get_time();
+            fade_reason = light_valid ? DARK_STOP : ADC_STOP;
             fade_gain = previous_gain;
             ESP_LOGI(TAG, "Fading out for darkness or light ADC failure");
         }
@@ -163,6 +172,7 @@ static bool play_mp3(const char *path)
         timing.read_us += read_us;
         if (read_us > timing.max_read_us) timing.max_read_us = read_us;
         if (ferror(file)) {
+            outcome = SD_ERROR;
             ESP_LOGE(TAG, "SD read error; check card and wiring");
             ok = false;
             break;
@@ -241,6 +251,7 @@ static bool play_mp3(const char *path)
                 if (err == ESP_OK) err = i2s_channel_enable(tx);
             }
             if (err != ESP_OK) {
+                outcome = I2S_ERROR;
                 ESP_LOGE(TAG, "I2S sample-rate change to %d Hz failed: %s",
                          info.samprate, esp_err_to_name(err));
                 ok = false;
@@ -281,10 +292,12 @@ static bool play_mp3(const char *path)
         esp_err_t err = write_audio(stereo, samples * 2 * sizeof(int16_t));
         timing.last_write_end = esp_timer_get_time();
         if (err != ESP_OK) {
+            outcome = I2S_ERROR;
             ESP_LOGE(TAG, "I2S write failed: %s", esp_err_to_name(err));
             ok = false;
             break;
         }
+        played_us += (uint64_t)samples * 1000000 / info.samprate;
         ++frames;
         if (fade_start >= 0 && target_gain == 0) {
             faded_out = true;
@@ -308,6 +321,7 @@ static bool play_mp3(const char *path)
         ESP_LOGE(TAG, "No playable MP3 frames found");
         ok = false;
     }
+    if (ok) outcome = fade_start < 0 ? PLAY_OK : fade_reason;
     ESP_LOGI(TAG, "Playback %s (%u frames)",
              !ok ? "failed" : faded_out ? "stopped after light-triggered fade" : "finished", frames);
     return ok;
@@ -319,6 +333,7 @@ static bool spi_initialized;
 
 static bool v2_audio_start(void)
 {
+    outcome = I2S_ERROR;
     if (tx) {
         ESP_LOGE(TAG, "Previous I2S channel still needs cleanup");
         return false;
@@ -328,6 +343,7 @@ static bool v2_audio_start(void)
     filtered_volume = -1;
     atomic_store(&volume_gain_q15, 0);
     vTaskDelay(pdMS_TO_TICKS(200)); // Provisional rail/SD stabilization; verify hardware.
+    outcome = SD_ERROR;
     sdmmc_host_t host = SDSPI_HOST_DEFAULT();
     host.max_freq_khz = 4000; // Conservative for jumper-wire prototypes.
     spi_bus_config_t bus = {
@@ -357,8 +373,9 @@ static bool v2_audio_start(void)
         return false;
     }
     ESP_LOGI(TAG, "SD mounted (card contents are never auto-formatted)");
-    sdmmc_card_print_info(stdout, active_card);
+    if (debug_enabled) sdmmc_card_print_info(stdout, active_card);
     active_host = host.slot;
+    outcome = I2S_ERROR;
     i2s_chan_config_t channel = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_AUTO, I2S_ROLE_MASTER);
     channel.dma_desc_num = DMA_DESCRIPTORS;
     channel.dma_frame_num = DMA_FRAMES;
@@ -430,17 +447,25 @@ static void v2_play_trigger(void)
     // One accepted motion consumes one track, including file/init failures.
     next_track = (next_track + 1) % PLAYLIST_COUNT;
     ESP_LOGI(TAG, "Motion accepted: track %u/%u", track + 1, (unsigned)PLAYLIST_COUNT);
+    played_us = 0;
     bool ready = v2_audio_start();
     bool ok = false;
     if (ready) {
         v2_sense();
         if (!light_policy.night && light_valid) ok = play_mp3(playlist[track]);
+        else outcome = light_valid ? DARK_STOP : ADC_STOP;
     }
     // Cooldown remains three seconds after success, five after failure.
     int64_t cooldown_until = esp_timer_get_time() + (ok ? 3000000 : 5000000);
+    event_t attempt = snapshot(outcome, track + 1);
+    attempt.audio_ms = played_us / 1000;
     v2_audio_stop(); // DMA drain is included in cooldown.
+    attempt.kind = tx ? I2S_ERROR : outcome;
+    history_access(&attempt, false);
+    log_sensors();
     while (esp_timer_get_time() < cooldown_until) {
         v2_sense();
+        log_sensors();
         vTaskDelay(pdMS_TO_TICKS(20));
     }
 }
@@ -453,7 +478,11 @@ static void v2_controller(void *arg)
     bool motion = resumed && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT1
                   && armed_for_high;
 #endif
-    if (!resumed) { next_track = 0; saved_night = false; }
+    if (!resumed) {
+        next_track = 0;
+        saved_night = light_fault = false;
+        boot_us = rtc_time_us();
+    }
     if (next_track >= PLAYLIST_COUNT) next_track = 0;
     light_policy.night = saved_night;
     // Prepare OFF latch values before releasing deep-sleep holds.
@@ -478,21 +507,33 @@ static void v2_controller(void *arg)
     v2_sensing_init();
 #ifdef BIRDBOX_BENCH_PREPOWER_SD
     ESP_ERROR_CHECK(gpio_set_level(PERIPH_EN, 1));
-    ESP_LOGI(TAG, "PERIPH_EN commanded HIGH before motion; GPIO22 readback=%d",
-             gpio_get_level(PERIPH_EN));
 #endif
     // Cold boot only: preserve silent startup and discard initial sensor edges.
     if (!resumed) vTaskDelay(pdMS_TO_TICKS(2000));
     v2_sense();
+    if (!resumed) {
+        event_t boot = snapshot(BOOTED, 0);
+        history_access(&boot, false);
+    }
+    log_sensors();
     // Confirm a new dark condition before allowing any SD/audio startup.
     while (light_valid && !light_policy.night && light_policy.dark_since >= 0) {
         vTaskDelay(pdMS_TO_TICKS(50));
         v2_sense();
     }
-#ifdef BIRDBOX_USB_DEBUG
+    log_sensors();
+#ifndef BIRDBOX_USB_DEBUG
+    if (motion && ENABLE_AUDIO_PLAYBACK && light_valid && !light_policy.night)
+        v2_play_trigger();
+#endif
     int pir_level = gpio_get_level(PIR_INPUT);
     while (true) {
+#ifndef BIRDBOX_USB_DEBUG
+        if (!usb_serial_jtag_is_connected()) v2_sleep(light_policy.night || !light_valid);
+#endif
+        console_poll();
         v2_sense();
+        log_sensors();
         int level = gpio_get_level(PIR_INPUT);
         if (level && !pir_level) {
             if (ENABLE_AUDIO_PLAYBACK && light_valid && !light_policy.night && light_policy.dark_since < 0) {
@@ -507,22 +548,29 @@ static void v2_controller(void *arg)
         pir_level = level;
         vTaskDelay(pdMS_TO_TICKS(20));
     }
-#else
-    if (light_policy.night || !light_valid) v2_sleep(true);
-    if (!motion || !ENABLE_AUDIO_PLAYBACK) v2_sleep(false);
-    v2_play_trigger();
-    v2_sleep(light_policy.night || !light_valid);
+}
+
+static void set_debug(bool enabled)
+{
+    debug_enabled = enabled;
+    esp_log_level_set("*", enabled ? ESP_LOG_INFO : ESP_LOG_NONE);
+    puts(enabled ? "DEBUG ON" : "DEBUG OFF");
+    if (!enabled) return;
+    last_light_log = last_volume_log = -1000000;
+#ifdef BIRDBOX_USB_DEBUG
+    ESP_LOGI(TAG, "USB bench mode: motion playback enabled, staying awake");
+#ifdef BIRDBOX_BENCH_PREPOWER_SD
+    ESP_LOGI(TAG, "PERIPH_EN commanded HIGH before motion; GPIO22 readback=%d",
+             gpio_get_level(PERIPH_EN));
 #endif
+#endif
+    ESP_LOGI(TAG, "FW=birdbox-v2-light-log built %s %s; PIR=0 PERIPH_EN=22 LDR=4 EXCITE=14; max_volume=%d%%",
+             __DATE__, __TIME__, VOLUME_PERCENT);
 }
 
 void app_main(void)
 {
-#ifdef BIRDBOX_USB_DEBUG
-    ESP_LOGI(TAG, "USB bench mode: motion playback enabled, staying awake");
-#endif
-    ESP_LOGI(TAG, "FW=birdbox-v2-light built %s %s; PIR=0 PERIPH_EN=22 LDR=4 EXCITE=14; max_volume=%d%%",
-             __DATE__, __TIME__, VOLUME_PERCENT);
-    if (!ENABLE_DECODER_DEBUG) esp_log_level_set("audio_diag", ESP_LOG_NONE);
+    esp_log_level_set("*", ESP_LOG_NONE);
     BaseType_t result = xTaskCreate(v2_controller, "v2_controller", 24576, NULL, 5, NULL);
     ESP_ERROR_CHECK(result == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
 }
