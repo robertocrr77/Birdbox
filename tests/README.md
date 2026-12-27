@@ -21,13 +21,10 @@ missing track 1 and non-missing errors. The host test uses
 simulated flash and a stand-in checksum. It also checks pulse encoding,
 old records, PIR_WAIT and PIR_SHORT recovery.
 
-Run the same command with `motion_test` to check immediate bright-room
-playback, the five recorded lights-off readings, turning on the light
-during a pulse, pulse end, stuck HIGH and ADC failure. The light test
-checks the 600 mV boundary in both directions. On the board, verify that
-dim motion stays silent, bright motion plays, and switching the lamp off
-fades and stops playback. Also check physical rearm across sleep and USB.
-
+Run the same command with `motion_test` to verify single-motion playback
+for the recorded door-open readings, night recovery during a PIR pulse,
+pulse end and ADC failure. On battery check entry with hallway light,
+silence in darkness and the absence of triggers when walking past.
 
 ### Live USB console check
 

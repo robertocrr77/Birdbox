@@ -172,7 +172,7 @@ static bool play_mp3(unsigned *track)
     bool faded_out = false;
     while (ok) {
         v2_sense();
-        if (!light_is_on(light_valid, light_mv) && fade_start < 0) {
+        if ((!light_valid || light_policy.night) && fade_start < 0) {
             fade_start = esp_timer_get_time();
             fade_reason = light_valid ? DARK_STOP : ADC_STOP;
             fade_gain = previous_gain;
@@ -488,12 +488,12 @@ static void v2_play_trigger(void)
     bool high;
     int64_t duration;
     pir_action_t action;
-    // If someone enters before switching on the lamp, watch only the same
+    // If someone enters before the door admits enough light, watch only the same
     // HIGH pulse. Never queue a trigger after it falls. Keep the rail off.
     v2_sense_now();
     for (;;) {
         duration = observed_high(start, &high);
-        action = pir_action(high, duration, light_valid, light_mv);
+        action = pir_action(high, duration, light_valid, light_policy);
         if (action != PIR_CHECK_LIGHT) break;
         service_clear();
         vTaskDelay(pdMS_TO_TICKS(PIR_POLL_MS));
@@ -511,7 +511,7 @@ static void v2_play_trigger(void)
     bool ok = false;
     if (ready) {
         v2_sense_now();
-        if (light_is_on(light_valid, light_mv)) {
+        if (light_allows_start(light_policy, light_valid)) {
             player_phase = PLAYER_PLAYING;
             ok = play_mp3(&track);
         } else outcome = light_valid ? DARK_STOP : ADC_STOP;
@@ -550,7 +550,7 @@ static void v2_controller(void *arg)
         boot_us = rtc_time_us();
     }
     if (!next_track) next_track = 1;
-    night = saved_night;
+    light_policy.night = saved_night;
     // Prepare OFF latch values before releasing deep-sleep holds.
     const gpio_config_t control_pins = {
         .pin_bit_mask = (1ULL << PERIPH_EN) | (1ULL << LIGHT_POWER),
@@ -594,8 +594,10 @@ static void v2_controller(void *arg)
     while (true) {
         service_clear();
 #ifndef BIRDBOX_USB_DEBUG
-        // Even in darkness the next PIR edge must check for the lamp immediately.
-        if (!usb_serial_jtag_is_connected()) v2_sleep(!light_valid);
+        // Finish confirming darkness before losing the awake timer. Keep PIR
+        // wake armed at night to sample hallway light as the door opens.
+        if (!usb_serial_jtag_is_connected() &&
+            (light_policy.night || light_policy.dark_since < 0)) v2_sleep(!light_valid);
 #endif
         console_start();
         v2_sense();
@@ -632,7 +634,7 @@ static void set_debug(bool enabled)
 #endif
     ESP_LOGI(TAG, "FW=birdbox-v2-light-log built %s %s; PIR=0 PERIPH_EN=22 LDR=4 EXCITE=14; max_volume=%d%%",
              __DATE__, __TIME__, VOLUME_PERCENT);
-    ESP_LOGI(TAG, "Single motion, light on <=%d mV", LIGHT_ON_MAX_MV);
+    ESP_LOGI(TAG, "Single motion, night >%d mV for 3s, day <%d mV", LIGHT_NIGHT_MV, LIGHT_DAY_MV);
 }
 
 void app_main(void)

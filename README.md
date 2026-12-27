@@ -6,46 +6,35 @@ This README consolidates the project history, wiring, firmware behavior, setup, 
 
 ## Current status
 
-### Playback with the room light on — 2026-12-27
+### Single motion with hallway light — 2026-12-27
 
-Both builds require **one fresh motion detection and a valid light reading
-of 600 mV or less**. The previous hold-time filter, motion pairing, startup
-gesture, twilight hysteresis and three-second darkness confirmation are gone.
-The same cutoff applies during playback. When a reading exceeds 600 mV or
-the light ADC fails, the player immediately begins its existing ~200 ms
-fade and shutdown. An interrupted track is consumed.
+One fresh PIR detection can start playback with the door open and the
+bathroom lamp off. Mounting on the inside doorway wall facing into the room
+is intended to limit hallway detections. Check the sensor view and light at
+the new position. The box senses ambient brightness, not the door itself.
 
-The photoresistor senses brightness. It cannot read the lamp switch.
-The earlier 7 kΩ lights-on measurement corresponds to about 216 mV at
-3.3 V excitation. The five recent lights-off detections were 1303, 1345,
-1306, 1315 and 1537 mV. The chosen 600 mV limit in [light_policy.h](main/light_policy.h)
-separates these observations. Strong daylight could still qualify, and a
-shadow over the sensor can stop playback. Verify in the installed location.
+Both builds use the original thresholds. Above 1650 mV for 3 seconds
+enters night mode and fades ongoing playback over about 200 ms. New starts
+are blocked while darkness is being confirmed. Below 1563 mV leaves night
+mode. Between the thresholds the previous mode is retained. The earlier
+door-open readings of 1303–1537 mV all qualify even after night sleep.
+Invalid readings block playback and cause a fade if already playing.
 
-If the light is already on, motion is accepted immediately. If someone
-enters just before switching the light on, the controller checks brightness
-only while that same PIR pulse stays HIGH, for at most three seconds to
-bound power use if the input sticks. There is no minimum pulse duration.
-The audio rail stays off during that check in the regular build. A dim
-pulse that ends or times out consumes no track or cooldown. Boot, a timer
-wake, LOW rearm and a change of light alone never start playback.
+Battery sleep retains PIR wake at night so opening the door need not wait
+for the 30-second timer. If motion comes first, the controller checks for
+returning light while the same pulse remains HIGH for up to three seconds.
+There is no minimum hold, second detection or startup gesture. Motion in
+darkness may use extra battery. ADC failure selects timer-only recovery.
+Boot, light alone, timer wake and LOW rearm never trigger playback.
 
-Battery sleep keeps PIR wake enabled even in the dark so that switching on
-the lamp need not wait for the next 30-second check. Dark motion can
-therefore use extra battery. A failed light reading selects timer-only
-recovery. The controller checks again after SD and I2S startup before
-playing. USB operation uses the same playback rule while staying awake.
 
 The existing 32-byte history records remain compatible. `Night` means the
 last valid reading was too dim. `PIR(ms)` reports the observed HIGH duration
 for playback attempts, starting after wake. A prefix of `>=` marks a lower
 bound. Old `PIR_SHORT`, `PIR_WAIT` and `PIR_DIRECT` entries remain readable.
-Both ESP-IDF 5.3.1 builds and the light, motion and history host tests
-passed. The regular application was flashed and verified on COM6. USB
-diagnostics reported the 2026-12-27 14:52:13 build and 600 mV cutoff.
-History retained prior records and showed track 1 completed at 76 mV with
-a 2491 ms PIR pulse. This verifies the bright path on USB. Battery wake,
-lights-off rejection and lamp-off fade in the bathroom remain unverified.
+
+The earlier 600 mV room-light-only build is superseded. Verify battery
+wake, entry with hallway light, true darkness and fade at the new location.
 
 ### Numbered playlist — 2026-12-26
 
@@ -248,8 +237,8 @@ J6 pin 1 is LIGHT_ADC_GPIO4; pin 2 is GND. Divider: GPIO14 -> 100k -> GPIO4
 -> LDR -> GND, with 100n from GPIO4 to GND. GPIO14 is on while awake and held
 LOW in sleep. Component footprints require comparison with actual parts.
 
-The original 1650/1563 mV policy and timer-only night sleep described in
-earlier test reports have been superseded by the room-light rule above.
+The 1650/1563 mV thresholds are active again. PIR wake remains enabled
+in darkness as described above.
 On accepted motion, playback starts after the 200 ms rail settling interval
 and SD and I2S initialization. The first-audio latency has yet to be measured.
 I2S sample-rate failures go through playback cleanup and the failure cooldown.
@@ -714,7 +703,7 @@ Decide whether low-power sleep, amplifier shutdown, or other idle-power reductio
 | [main/console.h](main/console.h) | USB serial task, command handling and deferred clear |
 | [main/event_log.h](main/event_log.h) | History writes, snapshots and USB reports |
 | [main/v2_sensing.h](main/v2_sensing.h) | ADC sensing, volume, safe interfaces and wake configuration |
-| [main/light_policy.h](main/light_policy.h) | Single brightness cutoff for playback |
+| [main/light_policy.h](main/light_policy.h) | Hallway light thresholds and darkness confirmation |
 | [main/motion.h](main/motion.h) | Motion and light decision, PIR duration encoding |
 | `main/main-v1.c.reference` | Archived V1 source, excluded from compilation |
 | [main/CMakeLists.txt](main/CMakeLists.txt) | Main component dependencies |

@@ -34,7 +34,7 @@ static event_t snapshot(enum event_kind kind, unsigned track)
 {
     return (event_t){
         .magic = HISTORY_MAGIC, .seconds = (rtc_time_us() - boot_us) / 1000000,
-        .track = (uint8_t)track, .track_high = track >> 8, .night = night, .kind = kind,
+        .track = (uint8_t)track, .track_high = track >> 8, .night = light_policy.night, .kind = kind,
         .mv = light_valid ? light_mv : -1,
         .volume = peripherals_on && filtered_volume >= 0 ?
             (atomic_load(&volume_gain_q15) * 100 + 16384) / 32768 : -1,
@@ -124,8 +124,8 @@ static bool history_access(event_t *entry, bool stats)
 
 static void log_sensors(void)
 {
-    if (light_valid && saved_night != night) {
-        saved_night = night;
+    if (light_valid && saved_night != light_policy.night) {
+        saved_night = light_policy.night;
         event_t e = snapshot(saved_night ? NIGHT_ENTER : NIGHT_EXIT, 0);
         history_access(&e, false);
     }

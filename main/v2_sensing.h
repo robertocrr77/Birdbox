@@ -16,7 +16,7 @@
 
 static adc_oneshot_unit_handle_t sensing_adc;
 static adc_cali_handle_t light_calibration;
-static bool night; // Last valid classification for the existing history format.
+static light_policy_t light_policy = {.dark_since = -1};
 static bool light_valid;
 static int light_mv;
 static bool peripherals_on;
@@ -50,11 +50,12 @@ static void v2_sense_now(void)
     }
     if (light_valid && adc_cali_raw_to_voltage(light_calibration, total / 8, &light_mv) != ESP_OK)
         light_valid = false;
-    bool previous_night = night;
-    if (light_valid) night = !light_is_on(light_valid, light_mv);
-    if (debug_enabled && (previous_night != night || now - last_light_log >= 1000000)) {
-        ESP_LOGI(TAG, "Status: PIR=%d light=%dmV valid=%d night=%d; light on <=%d mV",
-                 gpio_get_level(PIR_INPUT), light_mv, light_valid, night, LIGHT_ON_MAX_MV);
+    bool previous_night = light_policy.night;
+    light_policy_update(&light_policy, light_valid, light_mv, now);
+    if (debug_enabled && (previous_night != light_policy.night || now - last_light_log >= 1000000)) {
+        ESP_LOGI(TAG, "Status: PIR=%d light=%dmV valid=%d night=%d; night>%d day<%d mV",
+                 gpio_get_level(PIR_INPUT), light_mv, light_valid, light_policy.night,
+                 LIGHT_NIGHT_MV, LIGHT_DAY_MV);
         last_light_log = now;
     }
     if (!peripherals_on) return;
@@ -122,7 +123,7 @@ static void v2_sleep(bool suppress_motion)
     ESP_ERROR_CHECK(gpio_hold_en(PERIPH_EN));
     ESP_ERROR_CHECK(gpio_hold_en(LIGHT_POWER));
     // ESP32-C6 supports per-pad deep-sleep hold directly via gpio_hold_en.
-    saved_night = night;
+    saved_night = light_policy.night;
     rtc_cookie = 0x42425832;
     ESP_ERROR_CHECK(esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL));
     ESP_ERROR_CHECK(esp_sleep_enable_timer_wakeup(NIGHT_CHECK_SECONDS * 1000000ULL));

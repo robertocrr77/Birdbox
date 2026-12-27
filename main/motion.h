@@ -10,10 +10,10 @@
 typedef enum { PIR_IGNORE, PIR_CHECK_LIGHT, PIR_PLAY } pir_action_t;
 
 static inline pir_action_t pir_action(bool same_pulse, int64_t elapsed_us,
-                                      bool valid, int mv)
+                                      bool valid, light_policy_t light)
 {
     if (!same_pulse || !valid || elapsed_us >= PIR_DARK_TIMEOUT_US) return PIR_IGNORE;
-    return light_is_on(valid, mv) ? PIR_PLAY : PIR_CHECK_LIGHT;
+    return light_allows_start(light, valid) ? PIR_PLAY : PIR_CHECK_LIGHT;
 }
 
 // Zero means no measurement in older records. Bit 15 marks a lower bound.
