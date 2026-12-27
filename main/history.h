@@ -11,13 +11,19 @@ typedef struct {
     uint32_t magic, sequence, seconds, audio_ms;
     int16_t mv;
     int8_t volume;
-    uint8_t track, night, kind, reserved[6];
+    uint8_t track, night, kind, reserved[2];
+    uint32_t track_high; // Formerly zero-filled reserved bytes in v1 records.
     uint32_t crc;
 } event_t;
 _Static_assert(sizeof(event_t) == 32, "history format changed");
 enum { CAPACITY = 1000, SLOTS = 2048, SECTOR_SLOTS = 4096 / sizeof(event_t) };
 _Static_assert(SLOTS - SECTOR_SLOTS >= CAPACITY, "erase overlaps live history");
 #define HISTORY_MAGIC 0x42580101u
+
+static inline uint32_t event_track(const event_t *e)
+{
+    return (e->track_high << 8) | e->track;
+}
 
 static bool event_valid(const event_t *e)
 {

@@ -1,10 +1,30 @@
-﻿# Birdbox
+# Birdbox
 
 DIY sensor-triggered ambience player inspired by the [Relaxound Birdybox](https://www.relaxound.com/birdybox-steamed-oak). An ESP32-C6 reads natural birdsong/forest ambience MP3 files from microSD and sends audio to a small speaker through an I2S amplifier. The intended finished device is battery powered; the current prototype is USB powered.
 
 This README consolidates the project history, wiring, firmware behavior, setup, diagnostics, and remaining work. Active source is now V2 in [main/main.c](main/main.c), updated on 2026-11-17. The later V1 wiring/behavior sections describe the previously tested USB prototype and its archived source, not the active V2 image. Build results and physical tests are identified separately.
 
 ## Current status
+
+### Numbered playlist — 2026-12-26
+
+Keep adding files to the FAT32 card root as `7_mono.mp3`, `8_mono.mp3`,
+`9_mono.mp3`, `10_mono.mp3` and so on. Start at 1 and use consecutive
+numbers without leading zeros. Power off before removing or inserting the card.
+Once this firmware is installed, adding tracks requires no firmware update.
+
+Each accepted motion plays one track. The player opens the next numbered
+file directly. The first missing number ends the sequence and the same
+motion plays track 1. For example, with 1–8 and 10 on the card, 8 wraps
+to 1 until you add 9. Missing track 1 produces FILE_ERROR and the player
+waits for new motion. A corrupt MP3 or SD failure consumes the attempt
+with the existing failure cooldown. Deep sleep retains the next number,
+and cold reset starts at 1. LOG records the selected number after wrap.
+
+New builds default to FatFS long filenames on the stack, required for
+`1000_mono.mp3` and above. For older sdkconfig files, enable FatFS long
+filenames in `idf.py menuconfig` before rebuilding. The existing flash
+partition layout and 32-byte history records remain compatible.
 
 ### V2.5 motherboard history — 2026-12-25
 
@@ -184,7 +204,7 @@ I2S sample-rate failures go through playback cleanup and the failure cooldown.
 Night disables PIR wake and checks light
 every 30 seconds; daylight return waits for new motion. Day idle also uses
 deep sleep and periodic light checks. A held-HIGH PIR waits for LOW to rearm.
-The six-track index survives deep sleep; cold reset starts at track 1.
+The next track number survives deep sleep. Cold reset starts at track 1.
 
 The 100 kOhm R5 revision passed the ESP-IDF 5.3.1 ESP32-C6 build and KiCad
 ERC, DRC and schematic parity checks. The original host light-policy tests
@@ -451,7 +471,7 @@ GPIO5 also serves as a reset-time SDIO clock-edge strapping pin and external JTA
 ## Prepare the microSD card
 
 1. Back up existing card contents before any formatting. Use FAT32; firmware does not format cards for you.
-2. Copy the six files from [sdcard/](sdcard/) directly to the card root:
+2. Copy the six starting files from [sdcard/](sdcard/) directly to the card root:
 
    ```text
    1_mono.mp3
@@ -463,6 +483,7 @@ GPIO5 also serves as a reset-time SDIO clock-edge strapping pin and external JTA
    ```
 
    For example, `E:\1_mono.mp3`, not `E:\sdcard\1_mono.mp3`.
+   Continue with `7_mono.mp3`, `8_mono.mp3` and consecutive numbers as needed.
 3. Safely eject the card and insert it with the prototype powered off.
 4. Connect power, flash the firmware if needed, and check the serial monitor for successful mounting.
 
@@ -620,7 +641,7 @@ Obsolete Arduino sketches, unused minimp3 sources, synthetic test audio, and tem
 
 - [ ] Flash the intended build and confirm firmware marker, build time, and configuration.
 - [ ] Confirm startup stays silent and waits for a new sensor edge after readiness.
-- [ ] Trigger all six tracks individually; confirm full playback, order, and wrap to track 1.
+- [ ] Test one file, the original six, and an extended set through track 10. Verify the last track wraps to 1 on the next motion, including after sleep. Check LOG and repeat with a numbering gap.
 - [ ] Confirm held HIGH, playback-time motion, and cooldown motion do not queue/restart tracks.
 - [ ] Confirm three-second success cooldown and five-second failed-file behavior with a controlled missing-file test on a backed-up card.
 - [ ] Test SD mount failure and recovery by correction/reset.

@@ -70,11 +70,10 @@ static void report_timing(timing_t *t)
     *t = (timing_t){.last_write_end = last_write, .last_report = esp_timer_get_time()};
 }
 
-static const char *const playlist[] = {
-    "/sdcard/1_mono.mp3", "/sdcard/2_mono.mp3", "/sdcard/3_mono.mp3",
-    "/sdcard/4_mono.mp3", "/sdcard/5_mono.mp3", "/sdcard/6_mono.mp3",
-};
-#define PLAYLIST_COUNT (sizeof(playlist) / sizeof(playlist[0]))
+#include "playlist.h"
+#if CONFIG_FATFS_LFN_NONE
+#error "Enable FatFS long filenames (stack or heap) for numbered tracks above 999"
+#endif
 
 static const char *TAG = "birdbox";
 static uint8_t input[16384];
@@ -129,13 +128,23 @@ static bool skip_id3(FILE *file)
     return fseek(file, 0, SEEK_SET) == 0;
 }
 
-static bool play_mp3(const char *path)
+static bool play_mp3(unsigned *track)
 {
     outcome = FILE_ERROR;
-    FILE *file = fopen(path, "rb");
-    if (!file) {
+    char path[sizeof("/sdcard/4294967295_mono.mp3")];
+    FILE *file;
+    for (;;) {
+        snprintf(path, sizeof(path), "/sdcard/%u_mono.mp3", *track);
+        file = fopen(path, "rb");
+        if (file) break;
+        int error = errno;
+        if (playlist_wrap(track, error == ENOENT)) {
+            next_track = playlist_after(*track);
+            continue;
+        }
+        if (*track == 1 && error == ENOENT) next_track = 1;
         ESP_LOGE(TAG, "Cannot open %s: %s. Check the card root directory.",
-                 path, strerror(errno));
+                 path, strerror(error));
         return false;
     }
     outcome = MP3_ERROR;
@@ -444,20 +453,20 @@ static void v2_audio_stop(void)
 static void v2_play_trigger(void)
 {
     unsigned track = next_track;
-    // One accepted motion consumes one track, including file/init failures.
-    next_track = (next_track + 1) % PLAYLIST_COUNT;
-    ESP_LOGI(TAG, "Motion accepted: track %u/%u", track + 1, (unsigned)PLAYLIST_COUNT);
+    // Keep the existing consume-on-failure policy for hardware init errors.
+    next_track = playlist_after(track);
+    ESP_LOGI(TAG, "Motion accepted: trying track %u", track);
     played_us = 0;
     bool ready = v2_audio_start();
     bool ok = false;
     if (ready) {
         v2_sense();
-        if (!light_policy.night && light_valid) ok = play_mp3(playlist[track]);
+        if (!light_policy.night && light_valid) ok = play_mp3(&track);
         else outcome = light_valid ? DARK_STOP : ADC_STOP;
     }
     // Cooldown remains three seconds after success, five after failure.
     int64_t cooldown_until = esp_timer_get_time() + (ok ? 3000000 : 5000000);
-    event_t attempt = snapshot(outcome, track + 1);
+    event_t attempt = snapshot(outcome, track);
     attempt.audio_ms = played_us / 1000;
     v2_audio_stop(); // DMA drain is included in cooldown.
     attempt.kind = tx ? I2S_ERROR : outcome;
@@ -479,11 +488,11 @@ static void v2_controller(void *arg)
                   && armed_for_high;
 #endif
     if (!resumed) {
-        next_track = 0;
+        next_track = 1;
         saved_night = light_fault = false;
         boot_us = rtc_time_us();
     }
-    if (next_track >= PLAYLIST_COUNT) next_track = 0;
+    if (!next_track) next_track = 1;
     light_policy.night = saved_night;
     // Prepare OFF latch values before releasing deep-sleep holds.
     const gpio_config_t control_pins = {

@@ -128,7 +128,7 @@ static void v2_sleep(bool suppress_motion)
     }
     ESP_LOGI(TAG, "Deep sleep: night=%d motion=%s next_track=%u",
              saved_night, suppress_motion ? "disabled" : armed_for_high ? "HIGH" : "LOW rearm",
-             next_track + 1);
+             next_track);
     esp_deep_sleep_start();
 }
 #endif

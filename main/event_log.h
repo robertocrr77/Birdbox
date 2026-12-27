@@ -29,7 +29,7 @@ static event_t snapshot(enum event_kind kind, unsigned track)
 {
     return (event_t){
         .magic = HISTORY_MAGIC, .seconds = (rtc_time_us() - boot_us) / 1000000,
-        .track = track, .night = light_policy.night, .kind = kind,
+        .track = (uint8_t)track, .track_high = track >> 8, .night = light_policy.night, .kind = kind,
         .mv = light_valid ? light_mv : -1,
         .volume = peripherals_on && filtered_volume >= 0 ?
             (atomic_load(&volume_gain_q15) * 100 + 16384) / 32768 : -1,
@@ -46,8 +46,8 @@ static void show_history(const history_t *h, const event_t *slots, bool stats)
         ++counts[e->kind];
         ms += e->audio_ms;
         if (stats) continue;
-        char track[8] = "-", mv[8] = "-", volume[8] = "-";
-        if (e->track) snprintf(track, sizeof(track), "%u", e->track);
+        char track[11] = "-", mv[8] = "-", volume[8] = "-";
+        if (event_track(e)) snprintf(track, sizeof(track), "%" PRIu32, event_track(e));
         if (e->mv >= 0) snprintf(mv, sizeof(mv), "%d", e->mv);
         if (e->volume >= 0) snprintf(volume, sizeof(volume), "%d", e->volume);
         unsigned s = e->seconds;

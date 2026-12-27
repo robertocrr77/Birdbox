@@ -15,7 +15,9 @@ exercise ADC hardware, actual sleep/wake, MP3 playback or power sequencing.
 
 Repeat the same command with `history_test` in place of `light_policy_test`
 to check the production history scanner across 4,200 writes, sector reuse,
-a torn write, logical clear and checksum rejection. The host test uses
+a torn write, logical clear and checksum rejection. It also checks playlist
+progression and history numbering through 1,200, wrap on missing files,
+missing track 1 and non-missing errors. The host test uses
 simulated flash and a stand-in checksum. USB and flash hardware need bench tests.
 
 To verify schematic and PCB net agreement, first export with KiCad 10:
