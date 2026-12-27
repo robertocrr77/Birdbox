@@ -13,11 +13,12 @@ bathroom lamp off. Mounting on the inside doorway wall facing into the room
 is intended to limit hallway detections. Check the sensor view and light at
 the new position. The box senses ambient brightness, not the door itself.
 
-Both builds use the original thresholds. Above 1650 mV for 3 seconds
+Both builds use the doorway thresholds. Above 2800 mV for 3 seconds
 enters night mode and fades ongoing playback over about 200 ms. New starts
-are blocked while darkness is being confirmed. Below 1563 mV leaves night
-mode. Between the thresholds the previous mode is retained. The earlier
-door-open readings of 1303–1537 mV all qualify even after night sleep.
+are blocked while darkness is being confirmed. Below 2500 mV leaves night
+mode. Between the thresholds the previous mode is retained. The confirmed
+door-open reading of 1861 mV and the 2232–1699 mV sequence permit playback.
+The 3344–3367 mV sequence is treated as darkness for calibration.
 Invalid readings block playback and cause a fade if already playing.
 
 Battery sleep retains PIR wake at night so opening the door need not wait
@@ -237,7 +238,7 @@ J6 pin 1 is LIGHT_ADC_GPIO4; pin 2 is GND. Divider: GPIO14 -> 100k -> GPIO4
 -> LDR -> GND, with 100n from GPIO4 to GND. GPIO14 is on while awake and held
 LOW in sleep. Component footprints require comparison with actual parts.
 
-The 1650/1563 mV thresholds are active again. PIR wake remains enabled
+The current thresholds are 2800/2500 mV. PIR wake remains enabled
 in darkness as described above.
 On accepted motion, playback starts after the 200 ms rail settling interval
 and SD and I2S initialization. The first-audio latency has yet to be measured.

@@ -3,9 +3,9 @@
 #include <stdint.h>
 
 // Divider: GPIO14 -> 100k -> GPIO4 -> LDR -> GND.
-// Nominal voltages at 3.3 V excitation; calibrate on assembled hardware.
-#define LIGHT_NIGHT_MV 1650 // 100k LDR
-#define LIGHT_DAY_MV 1563   // 90k LDR
+// Doorway placement: measured 1861 mV with the door open and lamp off.
+#define LIGHT_NIGHT_MV 2800
+#define LIGHT_DAY_MV 2500
 #define LIGHT_CONFIRM_US 3000000LL
 
 typedef struct {
