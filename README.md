@@ -6,6 +6,47 @@ This README consolidates the project history, wiring, firmware behavior, setup, 
 
 ## Current status
 
+### Playback with the room light on — 2026-12-27
+
+Both builds require **one fresh motion detection and a valid light reading
+of 600 mV or less**. The previous hold-time filter, motion pairing, startup
+gesture, twilight hysteresis and three-second darkness confirmation are gone.
+The same cutoff applies during playback. When a reading exceeds 600 mV or
+the light ADC fails, the player immediately begins its existing ~200 ms
+fade and shutdown. An interrupted track is consumed.
+
+The photoresistor senses brightness. It cannot read the lamp switch.
+The earlier 7 kΩ lights-on measurement corresponds to about 216 mV at
+3.3 V excitation. The five recent lights-off detections were 1303, 1345,
+1306, 1315 and 1537 mV. The chosen 600 mV limit in [light_policy.h](main/light_policy.h)
+separates these observations. Strong daylight could still qualify, and a
+shadow over the sensor can stop playback. Verify in the installed location.
+
+If the light is already on, motion is accepted immediately. If someone
+enters just before switching the light on, the controller checks brightness
+only while that same PIR pulse stays HIGH, for at most three seconds to
+bound power use if the input sticks. There is no minimum pulse duration.
+The audio rail stays off during that check in the regular build. A dim
+pulse that ends or times out consumes no track or cooldown. Boot, a timer
+wake, LOW rearm and a change of light alone never start playback.
+
+Battery sleep keeps PIR wake enabled even in the dark so that switching on
+the lamp need not wait for the next 30-second check. Dark motion can
+therefore use extra battery. A failed light reading selects timer-only
+recovery. The controller checks again after SD and I2S startup before
+playing. USB operation uses the same playback rule while staying awake.
+
+The existing 32-byte history records remain compatible. `Night` means the
+last valid reading was too dim. `PIR(ms)` reports the observed HIGH duration
+for playback attempts, starting after wake. A prefix of `>=` marks a lower
+bound. Old `PIR_SHORT`, `PIR_WAIT` and `PIR_DIRECT` entries remain readable.
+Both ESP-IDF 5.3.1 builds and the light, motion and history host tests
+passed. The regular application was flashed and verified on COM6. USB
+diagnostics reported the 2026-12-27 14:52:13 build and 600 mV cutoff.
+History retained prior records and showed track 1 completed at 76 mV with
+a 2491 ms PIR pulse. This verifies the bright path on USB. Battery wake,
+lights-off rejection and lamp-off fade in the bathroom remain unverified.
+
 ### Numbered playlist — 2026-12-26
 
 Keep adding files to the FAT32 card root as `7_mono.mp3`, `8_mono.mp3`,
@@ -55,7 +96,10 @@ an active USB data host, even with the terminal closed. Motion playback still
 works. Battery operation retains PIR/timer sleep. A sleeping CPU cannot accept
 commands. If needed, reset with the computer connected, which adds a BOOT row.
 The USB debug image stays awake unconditionally. Both images start quiet.
-Send commands when idle. Processing pauses during playback and cooldown.
+The USB console runs in its own lower-priority task during playback,
+motion checks and cooldown. Commands run in order, so a long `LOG`
+finishes before the next reply. Live debug messages are best effort
+when the host is slow. Playback never waits for space for debug messages.
 Commands ignore case. Reset and deep sleep switch diagnostics off. Early ROM
 and ESP-IDF startup messages may still appear before the application starts.
 Quiet mode suppresses live warnings and errors too. Event recording and
@@ -64,9 +108,21 @@ command responses remain active.
 | Command | Result |
 |---|---|
 | `DEBUG` | Toggle live diagnostics. `DEBUG ON` and `DEBUG OFF` set the state explicitly. Enabling prints the build marker, then PIR, light and night status every second. Playback adds SD, volume, decoder, timing and error messages. |
-| `LOG` | Up to 1,000 events, oldest first. Each new event replaces the oldest once full. |
-| `STATS` | Retained boots, completed tracks, dark stops, night entries, errors, approximate audio seconds submitted to I2S including partial tracks, and usage. |
-| `CLEAR` | Send `Y` and Enter within 15 seconds to logically clear history and statistics. `N` cancels. Old bytes remain until sector reuse. |
+| `LOG` | Snapshot of up to 1,000 committed events, oldest first. The current attempt appears after audio shutdown. |
+| `STATS` | Current player state (idle, starting, playing or cooldown), retained boots, completed tracks, dark stops, night entries, errors, approximate audio seconds submitted to I2S including partial tracks, and usage. |
+| `CLEAR` | Send `Y` and Enter within 15 seconds to logically clear history and statistics. `N` cancels. During playback the controller queues a confirmed clear until after it records the current attempt. Wait for `Log cleared` before disconnecting. Old bytes remain until sector reuse. |
+
+During a queued clear, earlier records remain readable. The clear includes
+the current attempt when it finishes. If power is lost before the clear
+marker is written, the queued request is lost. No command stops playback.
+
+**2026-12-27 console verification.** The regular and USB debug builds passed.
+The regular image built at 15:00:22 was flashed and verified on COM6.
+The [live console test](tests/console_test.py) checked STATS, LOG, CLEAR
+with N, DEBUG ON and DEBUG OFF while idle, starting, playing and cooling
+down. LOG returned 57 records during playback and 58 in cooldown. A
+confirmed clear was tested with simulated storage only. A 1,000-row
+USB transfer and audio quality under sustained console load remain untested.
 
 Elapsed HH:MM:SS restarts on reset and includes deep sleep via RTC time.
 Each attempt records its end time, track, night state, light in mV, last
@@ -180,7 +236,7 @@ light readings. Covering the sensor kept the reading above 1650 mV for three
 seconds and selected timer-only wake. Uncovering it dropped the reading to
 185 mV and restored daytime PIR wake planning. This test kept the board awake.
 
-Active firmware is `FW=birdbox-v2-light`. The volume knob ranges from mute to
+Active firmware is `FW=birdbox-v2-light-log`. The volume knob ranges from mute to
 30% digital amplitude. V2 implements motion wake, switched
 peripheral power, a photoresistor night inhibit and RTC playlist retention.
 **Do not flash onto unchanged V1 wiring:** PIR is now GPIO0; GPIO22 drives Q2.
@@ -192,18 +248,12 @@ J6 pin 1 is LIGHT_ADC_GPIO4; pin 2 is GND. Divider: GPIO14 -> 100k -> GPIO4
 -> LDR -> GND, with 100n from GPIO4 to GND. GPIO14 is on while awake and held
 LOW in sleep. Component footprints require comparison with actual parts.
 
-User measurements: about 7k with lights on, 88k with hallway lighting; both
-permit playback. Above nominal 100k for 3 seconds enters night; below 90k
-returns to day. Nominal ADC thresholds are 1650/1563 mV assuming
-3.300 V excitation. These require physical calibration, particularly the
-small margin between 88k and 90k. Darkness fades playback over about 200 ms.
-The interrupted track is consumed and logged as stopped after the fade.
+The original 1650/1563 mV policy and timer-only night sleep described in
+earlier test reports have been superseded by the room-light rule above.
 On accepted motion, playback starts after the 200 ms rail settling interval
 and SD and I2S initialization. The first-audio latency has yet to be measured.
 I2S sample-rate failures go through playback cleanup and the failure cooldown.
-Night disables PIR wake and checks light
-every 30 seconds; daylight return waits for new motion. Day idle also uses
-deep sleep and periodic light checks. A held-HIGH PIR waits for LOW to rearm.
+A held-HIGH PIR waits for LOW to rearm.
 The next track number survives deep sleep. Cold reset starts at track 1.
 
 The 100 kOhm R5 revision passed the ESP-IDF 5.3.1 ESP32-C6 build and KiCad
@@ -661,8 +711,11 @@ Decide whether low-power sleep, amplifier shutdown, or other idle-power reductio
 | Path | Purpose |
 | --- | --- |
 | [main/main.c](main/main.c) | Active V2 controller, player, power sequencing and sleep |
+| [main/console.h](main/console.h) | USB serial task, command handling and deferred clear |
+| [main/event_log.h](main/event_log.h) | History writes, snapshots and USB reports |
 | [main/v2_sensing.h](main/v2_sensing.h) | ADC sensing, volume, safe interfaces and wake configuration |
-| [main/light_policy.h](main/light_policy.h) | Light thresholds, hysteresis and dark confirmation |
+| [main/light_policy.h](main/light_policy.h) | Single brightness cutoff for playback |
+| [main/motion.h](main/motion.h) | Motion and light decision, PIR duration encoding |
 | `main/main-v1.c.reference` | Archived V1 source, excluded from compilation |
 | [main/CMakeLists.txt](main/CMakeLists.txt) | Main component dependencies |
 | [components/helix/](components/helix/) | Vendored fixed-point MP3 decoder, local build integration, original licenses |

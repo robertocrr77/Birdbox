@@ -5,13 +5,15 @@
 // On-flash v1. Append new status codes without renumbering existing ones.
 enum event_kind {
     CLEARED, BOOTED, NIGHT_ENTER, NIGHT_EXIT, LIGHT_ERROR, PLAY_OK,
-    DARK_STOP, SD_ERROR, FILE_ERROR, MP3_ERROR, I2S_ERROR, ADC_STOP, EVENT_COUNT
+    DARK_STOP, SD_ERROR, FILE_ERROR, MP3_ERROR, I2S_ERROR, ADC_STOP, PIR_SHORT,
+    PIR_WAIT, PIR_DIRECT, EVENT_COUNT
 };
 typedef struct {
     uint32_t magic, sequence, seconds, audio_ms;
     int16_t mv;
     int8_t volume;
-    uint8_t track, night, kind, reserved[2];
+    uint8_t track, night, kind;
+    uint16_t pir_time; // Previously reserved, see motion_encode.
     uint32_t track_high; // Formerly zero-filled reserved bytes in v1 records.
     uint32_t crc;
 } event_t;

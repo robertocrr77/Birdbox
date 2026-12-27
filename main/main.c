@@ -1,6 +1,8 @@
 #include <errno.h>
 #include <stdatomic.h>
 #include <inttypes.h>
+#include <stdarg.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include "driver/i2s_std.h"
@@ -30,8 +32,10 @@
 #define PIR_POLL_MS 20
 // 1 enables motion-triggered audio; 0 runs only the sensor monitor.
 #define ENABLE_AUDIO_PLAYBACK 1
-static bool debug_enabled; // Volatile session setting, owned by the controller.
+static atomic_bool debug_enabled;
+static atomic_bool refresh_debug;
 static void set_debug(bool enabled);
+static bool console_reply(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 // Potentiometer full-scale ceiling; keep conservative for the small speaker.
 #define VOLUME_PERCENT 30
 #define VOLUME_ADC_CHANNEL ADC_CHANNEL_5 // ADC1 channel 5 = exposed GPIO5
@@ -71,6 +75,7 @@ static void report_timing(timing_t *t)
 }
 
 #include "playlist.h"
+#include "motion.h"
 #if CONFIG_FATFS_LFN_NONE
 #error "Enable FatFS long filenames (stack or heap) for numbered tracks above 999"
 #endif
@@ -87,6 +92,7 @@ static atomic_int volume_gain_q15 = 0; // Start muted until the first valid ADC 
 
 #include "v2_sensing.h"
 #include "event_log.h"
+#include "console.h"
 
 static enum event_kind outcome;
 static uint64_t played_us;
@@ -166,7 +172,7 @@ static bool play_mp3(unsigned *track)
     bool faded_out = false;
     while (ok) {
         v2_sense();
-        if ((light_policy.night || !light_valid) && fade_start < 0) {
+        if (!light_is_on(light_valid, light_mv) && fade_start < 0) {
             fade_start = esp_timer_get_time();
             fade_reason = light_valid ? DARK_STOP : ADC_STOP;
             fade_gain = previous_gain;
@@ -450,9 +456,53 @@ static void v2_audio_stop(void)
     atomic_store(&volume_gain_q15, 0);
 }
 
+// Capture only the first falling edge, including during SD setup and audio.
+static portMUX_TYPE pir_lock = portMUX_INITIALIZER_UNLOCKED;
+static int64_t pir_fell_us;
+
+static void pir_falling(void *arg)
+{
+    (void)arg;
+    portENTER_CRITICAL_ISR(&pir_lock);
+    if (!pir_fell_us) pir_fell_us = esp_timer_get_time();
+    portEXIT_CRITICAL_ISR(&pir_lock);
+}
+
+static int64_t observed_high(int64_t start, bool *high)
+{
+    portENTER_CRITICAL(&pir_lock);
+    int64_t now = esp_timer_get_time();
+    if (!pir_fell_us && !gpio_get_level(PIR_INPUT)) pir_fell_us = now;
+    *high = !pir_fell_us;
+    int64_t end = *high ? now : pir_fell_us;
+    portEXIT_CRITICAL(&pir_lock);
+    return end - start;
+}
+
 static void v2_play_trigger(void)
 {
+    portENTER_CRITICAL(&pir_lock);
+    pir_fell_us = 0;
+    int64_t start = esp_timer_get_time();
+    portEXIT_CRITICAL(&pir_lock);
+    bool high;
+    int64_t duration;
+    pir_action_t action;
+    // If someone enters before switching on the lamp, watch only the same
+    // HIGH pulse. Never queue a trigger after it falls. Keep the rail off.
+    v2_sense_now();
+    for (;;) {
+        duration = observed_high(start, &high);
+        action = pir_action(high, duration, light_valid, light_mv);
+        if (action != PIR_CHECK_LIGHT) break;
+        service_clear();
+        vTaskDelay(pdMS_TO_TICKS(PIR_POLL_MS));
+        v2_sense();
+    }
+    log_sensors();
+    if (action != PIR_PLAY) return;
     unsigned track = next_track;
+    player_phase = PLAYER_STARTING;
     // Keep the existing consume-on-failure policy for hardware init errors.
     next_track = playlist_after(track);
     ESP_LOGI(TAG, "Motion accepted: trying track %u", track);
@@ -460,23 +510,30 @@ static void v2_play_trigger(void)
     bool ready = v2_audio_start();
     bool ok = false;
     if (ready) {
-        v2_sense();
-        if (!light_policy.night && light_valid) ok = play_mp3(&track);
-        else outcome = light_valid ? DARK_STOP : ADC_STOP;
+        v2_sense_now();
+        if (light_is_on(light_valid, light_mv)) {
+            player_phase = PLAYER_PLAYING;
+            ok = play_mp3(&track);
+        } else outcome = light_valid ? DARK_STOP : ADC_STOP;
     }
     // Cooldown remains three seconds after success, five after failure.
     int64_t cooldown_until = esp_timer_get_time() + (ok ? 3000000 : 5000000);
     event_t attempt = snapshot(outcome, track);
+    duration = observed_high(start, &high);
+    attempt.pir_time = motion_encode(duration, high);
     attempt.audio_ms = played_us / 1000;
     v2_audio_stop(); // DMA drain is included in cooldown.
+    player_phase = PLAYER_COOLDOWN;
     attempt.kind = tx ? I2S_ERROR : outcome;
     history_access(&attempt, false);
     log_sensors();
     while (esp_timer_get_time() < cooldown_until) {
+        service_clear();
         v2_sense();
         log_sensors();
         vTaskDelay(pdMS_TO_TICKS(20));
     }
+    player_phase = PLAYER_IDLE;
 }
 
 static void v2_controller(void *arg)
@@ -493,7 +550,7 @@ static void v2_controller(void *arg)
         boot_us = rtc_time_us();
     }
     if (!next_track) next_track = 1;
-    light_policy.night = saved_night;
+    night = saved_night;
     // Prepare OFF latch values before releasing deep-sleep holds.
     const gpio_config_t control_pins = {
         .pin_bit_mask = (1ULL << PERIPH_EN) | (1ULL << LIGHT_POWER),
@@ -512,6 +569,9 @@ static void v2_controller(void *arg)
     gpio_config_t pir = {.pin_bit_mask = 1ULL << PIR_INPUT, .mode = GPIO_MODE_INPUT,
                         .pull_up_en = GPIO_PULLUP_DISABLE, .pull_down_en = GPIO_PULLDOWN_DISABLE};
     ESP_ERROR_CHECK(gpio_config(&pir));
+    ESP_ERROR_CHECK(gpio_install_isr_service(0));
+    ESP_ERROR_CHECK(gpio_set_intr_type(PIR_INPUT, GPIO_INTR_NEGEDGE));
+    ESP_ERROR_CHECK(gpio_isr_handler_add(PIR_INPUT, pir_falling, NULL));
     v2_safe_interfaces();
     v2_sensing_init();
 #ifdef BIRDBOX_BENCH_PREPOWER_SD
@@ -525,33 +585,30 @@ static void v2_controller(void *arg)
         history_access(&boot, false);
     }
     log_sensors();
-    // Confirm a new dark condition before allowing any SD/audio startup.
-    while (light_valid && !light_policy.night && light_policy.dark_since >= 0) {
-        vTaskDelay(pdMS_TO_TICKS(50));
-        v2_sense();
-    }
-    log_sensors();
+    console_start();
 #ifndef BIRDBOX_USB_DEBUG
-    if (motion && ENABLE_AUDIO_PLAYBACK && light_valid && !light_policy.night)
+    if (motion && ENABLE_AUDIO_PLAYBACK && light_valid)
         v2_play_trigger();
 #endif
     int pir_level = gpio_get_level(PIR_INPUT);
     while (true) {
+        service_clear();
 #ifndef BIRDBOX_USB_DEBUG
-        if (!usb_serial_jtag_is_connected()) v2_sleep(light_policy.night || !light_valid);
+        // Even in darkness the next PIR edge must check for the lamp immediately.
+        if (!usb_serial_jtag_is_connected()) v2_sleep(!light_valid);
 #endif
-        console_poll();
+        console_start();
         v2_sense();
         log_sensors();
         int level = gpio_get_level(PIR_INPUT);
         if (level && !pir_level) {
-            if (ENABLE_AUDIO_PLAYBACK && light_valid && !light_policy.night && light_policy.dark_since < 0) {
+            if (ENABLE_AUDIO_PLAYBACK && light_valid) {
                 v2_play_trigger();
                 // Ignore motion during playback and cooldown. Require a fresh edge.
                 level = gpio_get_level(PIR_INPUT);
             } else {
-                ESP_LOGI(TAG, "Motion ignored: night=%d light_valid=%d darkness_pending=%d audio_enabled=%d",
-                         light_policy.night, light_valid, light_policy.dark_since >= 0, ENABLE_AUDIO_PLAYBACK);
+                ESP_LOGI(TAG, "Motion ignored: light_valid=%d audio_enabled=%d",
+                         light_valid, ENABLE_AUDIO_PLAYBACK);
             }
         }
         pir_level = level;
@@ -563,9 +620,9 @@ static void set_debug(bool enabled)
 {
     debug_enabled = enabled;
     esp_log_level_set("*", enabled ? ESP_LOG_INFO : ESP_LOG_NONE);
-    puts(enabled ? "DEBUG ON" : "DEBUG OFF");
+    console_reply("DEBUG %s", enabled ? "ON" : "OFF");
     if (!enabled) return;
-    last_light_log = last_volume_log = -1000000;
+    refresh_debug = true;
 #ifdef BIRDBOX_USB_DEBUG
     ESP_LOGI(TAG, "USB bench mode: motion playback enabled, staying awake");
 #ifdef BIRDBOX_BENCH_PREPOWER_SD
@@ -575,11 +632,14 @@ static void set_debug(bool enabled)
 #endif
     ESP_LOGI(TAG, "FW=birdbox-v2-light-log built %s %s; PIR=0 PERIPH_EN=22 LDR=4 EXCITE=14; max_volume=%d%%",
              __DATE__, __TIME__, VOLUME_PERCENT);
+    ESP_LOGI(TAG, "Single motion, light on <=%d mV", LIGHT_ON_MAX_MV);
 }
 
 void app_main(void)
 {
     esp_log_level_set("*", ESP_LOG_NONE);
+    history_mutex = xSemaphoreCreateMutex();
+    ESP_ERROR_CHECK(history_mutex ? ESP_OK : ESP_ERR_NO_MEM);
     BaseType_t result = xTaskCreate(v2_controller, "v2_controller", 24576, NULL, 5, NULL);
     ESP_ERROR_CHECK(result == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
 }
